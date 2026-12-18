@@ -19,7 +19,7 @@ decimal places. Simple means a donor or judge finishes in three steps.
 
 ## What we built
 
-Sponsor-a-Stay is a static web app (~63 KB, works offline, no server, no
+Sponsor-a-Stay is a static web app (~83 KB, works offline, no server, no
 paid API) with a real model under the hood, in English and Bahasa
 Indonesia:
 
@@ -110,7 +110,11 @@ budgeting RM 25/month for a small paid tier and domain, that is
 runs on GitHub Pages' free tier, so actual hosting cost is RM 0. One converted sponsor at RM 50/month
 covers roughly 3–10 days of care for a typical pet in our cost table,
 so a handful of sponsors per shelter per month pays for the system many
-times over. We claim no fundraising lift until tested with a real
+times over. The care-cost table is a stated planning assumption,
+anchored below SPCA Selangor's published housing donation tiers
+(RM 250/month cat, RM 415/month dog; demo base RM 6/RM 9 a day) and
+inside private-vet ranges for one-offs (sources in the demo's "How it
+works" and DATA_SOURCES.md). We claim no fundraising lift until tested with a real
 shelter; the expensive part of fundraising is trust and specificity,
 which is what the packages provide.
 
@@ -120,7 +124,7 @@ which is what the packages provide.
   sentiment, and Pawpularity-style scores are not used yet, and the
   health segment is thin (515 listings). Description text contributes
   length only.
-- Replace planning-assumption costs with shelter figures; the 120-day
+- Replace planning-assumption costs with a real shelter's own figures (published-price anchors are in place, a partner shelter check is not); the 120-day
   cap for speed-4 listings is a stated assumption, not an observation.
 - Add photo/description-quality features only if they earn their
   complexity in AUC and log loss.

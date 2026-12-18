@@ -11,7 +11,8 @@
   --bg:#fff8f0; --card:#ffffff; --ink:#2b2118; --muted:#5f4b38;
   --accent:#b3401e; --accent-dark:#8c2f12; --accent-text:#8c2f12;
   --soft:#ffe3c2; --line:#e3cdb2; --field:#ffffff; --details:#fffdf9;
-  --bar-track:#f3e4d3; --border-strong:#a98a6b; --on-accent:#ffffff;
+  --bar-track:#f3e4d3; --bar-fill:#b3401e; --bar-fill-alt:#8c2f12;
+  --border-strong:#a98a6b; --on-accent:#ffffff;
   --panel:#2b2118; --panel-ink:#ffffff; --panel-accent:#ffc98a;
   --panel-hint:#e8d9c8; --error:#8c2f12; --radius:16px;
 }
@@ -21,7 +22,8 @@
     --bg:#1d140e; --card:#2a1e15; --ink:#f7ead9; --muted:#d8c3a5;
     --accent:#b3401e; --accent-dark:#8c2f12; --accent-text:#ffb287;
     --soft:#4a2c17; --line:#5a4230; --field:#241910; --details:#241910;
-    --bar-track:#4a3423; --border-strong:#c9a87f;
+    --bar-track:#4a3423; --bar-fill:#e0693f; --bar-fill-alt:#d95d33;
+    --border-strong:#c9a87f;
     --panel:#120c08; --panel-ink:#ffffff; --panel-accent:#ffc98a;
     --panel-hint:#e8d9c8; --error:#ffb59d;
   }
@@ -93,8 +95,8 @@ button.small{min-height:44px;padding:8px 16px;border-radius:99px;
 .bar{height:16px;background:var(--bar-track);border:1px solid var(--line);
   border-radius:99px;overflow:hidden;margin:10px 0 4px}
 .bar i{display:block;height:100%;
-  background:repeating-linear-gradient(45deg,var(--accent) 0 10px,
-  var(--accent-dark) 10px 20px)}
+  background:repeating-linear-gradient(45deg,var(--bar-fill) 0 10px,
+  var(--bar-fill-alt) 10px 20px)}
 table{width:100%;border-collapse:collapse;margin:8px 0}
 caption{text-align:left;font-weight:700;padding:6px 0}
 th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);
@@ -305,6 +307,7 @@ footer{margin-top:28px}
   <p class="hint" id="budget-slider-hint" data-i18n="budgetsliderhint">The slider covers RM 0–1,000 for quick changes. Type a larger amount above (up to RM 100,000); the slider then stays at its maximum.</p>
   <div id="queue" aria-live="polite"></div>
   <button type="button" class="small" id="clear-queue" data-i18n="clearqueue">Clear queue</button>
+  <p class="hint" data-i18n="queueStorageNote">The queue is saved on this device only (browser storage), so it is still here after a reload. On a shared device, clear the queue when you are done.</p>
 </section>
 
 <details id="method">
@@ -502,24 +505,53 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     return { plan: plan, allocatedSen: budgetSen - left, unspentSen: left };
   }
 
-  // Parse "150", "150.5", "150.55" -> sen. Anything else -> null, so the
+  // Parse "150", "150.5", "150,55" -> sen (dot or comma decimal
+  // separator, matching EN/ID display). Anything else -> null, so the
   // UI can show a specific error instead of silently rounding money.
   function parseMoneySen(text) {
     if (typeof text !== "string") return null;
-    var m = /^\s*(\d+)(?:\.(\d{1,2}))?\s*$/.exec(text);
+    var m = /^\s*(\d+)(?:[.,](\d{1,2}))?\s*$/.exec(text);
     if (!m) return null;
     return parseInt(m[1], 10) * 100 +
       (m[2] ? parseInt((m[2] + "0").slice(0, 2), 10) : 0);
   }
 
-  function formatRM(sen) {
+  // Locale number display: EN 1,234.56 / ID 1.234,56. Display only;
+  // money stays integer sen underneath, so invariants are untouched.
+  function groupInt(digits, langCode) {
+    return String(digits).replace(/\B(?=(\d{3})+(?!\d))/g,
+                                   langCode === "id" ? "." : ",");
+  }
+  function formatInt(value, langCode) {
+    var sign = value < 0 ? "-" : "";
+    return sign + groupInt(Math.abs(Math.round(value)), langCode);
+  }
+  function formatDecimal(value, langCode, digits) {
+    var fixed = Number(value).toFixed(digits);
+    var parts = fixed.split(".");
+    var out = (parts[0].charAt(0) === "-" ? "-" : "") +
+      groupInt(parts[0].replace("-", ""), langCode);
+    if (digits > 0) {
+      out += (langCode === "id" ? "," : ".") + parts[1];
+    }
+    return out;
+  }
+  function formatTrim(value, langCode, digits) {
+    var out = formatDecimal(value, langCode, digits);
+    var sep = langCode === "id" ? "," : ".";
+    if (out.indexOf(sep) >= 0) {
+      out = out.replace(/0+$/, "").replace(/[.,]$/, "");
+    }
+    return out;
+  }
+  function formatRM(sen, langCode) {
     var sign = sen < 0 ? "-" : "";
     var abs = Math.abs(Math.round(sen));
-    var ringgit = String(Math.floor(abs / 100))
-      .replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    var ringgit = groupInt(Math.floor(abs / 100), langCode);
     var cents = String(abs % 100);
     if (cents.length < 2) cents = "0" + cents;
-    return sign + "RM " + ringgit + "." + cents;
+    return sign + "RM " + ringgit +
+      (langCode === "id" ? "," : ".") + cents;
   }
 
   // Validate raw form strings. Returns {ok, errors:{field:code}, pet}.
@@ -658,7 +690,8 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       notsurehint: "\u201CNot sure\u201D counts as not done yet, so the one-off cost (vaccination, deworming, sterilisation) is budgeted below. Choose \u201CYes\u201D only if it is already done.",
       riskWarn: function (auc, acc) {
         return "Honest limit: this model is only modestly better than " +
-          "guessing (test AUC " + auc + " vs 0.50 for chance, about " +
+          "guessing (test AUC " + formatDecimal(auc, "en", 4) +
+          " vs 0.50 for chance, about " +
           acc + "% accuracy). Use the risk as a rough guide for " +
           "prioritising, not a prediction for any individual pet.";
       },
@@ -691,6 +724,29 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
           "client-side arithmetic: marginal cost RM 0, no server, no " +
           "paid API. Data source: " + source + ".";
       },
+      queueStorageNote: "The queue is saved on this device only (browser storage), so it is still here after a reload. On a shared device, clear the queue when you are done.",
+      methodCosts: "<b>Where the cost figures sit.</b> The demo table is a " +
+        "conservative planning assumption, not a measured shelter price: " +
+        "RM 6/day (cat) and RM 9/day (dog) before size/health " +
+        "adjustments, vaccination RM 80, deworming RM 30, sterilisation " +
+        "RM 150 (cat) / RM 250 (dog). For scale, SPCA Selangor's " +
+        "published monthly donation tiers put housing at RM 250/month " +
+        "for a cat and RM 415/month for a dog (about RM 8.2 and " +
+        "RM 13.6 a day), so the demo's daily base sits below that; " +
+        "commercial boarding in Malaysia starts around RM 28/night " +
+        "(cat) and RM 35 (dog), far above a shelter's internal cost. " +
+        "The one-off figures sit inside or below private-vet ranges " +
+        "(Oyen's 2026 Malaysia guide: vaccination RM 40\u201380 per dose " +
+        "for cats, RM 50\u2013100 for dogs; sterilisation RM 120\u2013250 " +
+        "for cats and RM 180\u2013800 for dogs depending on sex) and " +
+        "below SPCA Selangor's adoption packages (RM 280 cat / RM 350 " +
+        "dog, including first vaccination(s), deworming and compulsory " +
+        "sterilisation). Shelters should still replace the table with " +
+        "their own figures. Sources: " +
+        "<a href='https://www.spca.org.my/what-you-can-do-to-help/adopt/'>" +
+        "SPCA Selangor \u2014 Adopt</a>, " +
+        "<a href='https://www.oyen.my/post/vet-cost-malaysia-2026'>" +
+        "Oyen \u2014 vet costs in Malaysia 2026</a>.",
       dataWarnReal: "Model trained on the real competition starter data (14,993 historical listings; sample pets above are illustrative). Historical listings are not live shelter data, and associations are not causal effects.",
       modelNoteReal: " (held-out test, real starter data).",
       modelNoteSynthetic: " (synthetic pipeline check only).",
@@ -794,13 +850,14 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       errRange: function (min, max) {
         return "Masukkan angka antara " + min + " dan " + max + ".";
       },
-      errMoney: "Masukkan jumlah seperti 50 atau 50.50 (ringgit, maks 2 angka desimal).",
+      errMoney: "Masukkan jumlah seperti 50 atau 50,50 (ringgit, maks 2 angka desimal).",
       errToolong: "Nama maksimal 60 karakter.",
-      errBudget: "Masukkan budget seperti 150 atau 150.50 (RM 0 sampai RM 100.000).",
+      errBudget: "Masukkan budget seperti 150 atau 150,50 (RM 0 sampai RM 100.000).",
       notsurehint: "\u201CTidak tahu\u201D dihitung sebagai belum dilakukan, jadi biaya sekali bayarnya (vaksinasi, obat cacing, sterilisasi) ikut dianggarkan di bawah. Pilih \u201CYa\u201D hanya bila sudah dilakukan.",
       riskWarn: function (auc, acc) {
         return "Batas jujurnya: model ini hanya sedikit lebih baik dari " +
-          "tebakan (AUC uji " + auc + " vs 0,50 untuk acak, akurasi " +
+          "tebakan (AUC uji " + formatDecimal(auc, "id", 4) +
+          " vs 0,50 untuk acak, akurasi " +
           "sekitar " + acc + "%). Pakai risikonya sebagai panduan kasar " +
           "untuk memprioritaskan, bukan prediksi untuk hewan tertentu.";
       },
@@ -835,6 +892,31 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
           "hitung-hitungan di browser: biaya marjinal RM 0, tanpa " +
           "server, tanpa API berbayar. Sumber data: " + source + ".";
       },
+      queueStorageNote: "Antrean tersimpan di perangkat ini saja (penyimpanan browser), jadi tetap ada setelah halaman dimuat ulang. Kalau perangkat dipakai bergantian, kosongkan antrean setelah selesai.",
+      methodCosts: "<b>Di mana posisi angka biaya ini.</b> Tabel demo adalah " +
+        "asumsi perencanaan yang konservatif, bukan harga shelter yang " +
+        "terukur: RM 6/hari (kucing) dan RM 9/hari (anjing) sebelum " +
+        "penyesuaian ukuran/kesehatan, vaksinasi RM 80, obat cacing " +
+        "RM 30, sterilisasi RM 150 (kucing) / RM 250 (anjing). Sebagai " +
+        "pembanding, tier donasi bulanan yang dipublikasikan SPCA " +
+        "Selangor menaruh biaya housing di RM 250/bulan untuk kucing " +
+        "dan RM 415/bulan untuk anjing (sekitar RM 8,2 dan RM 13,6 " +
+        "per hari), jadi biaya harian dasar demo berada di bawahnya; " +
+        "boarding komersial di Malaysia mulai sekitar RM 28/malam " +
+        "(kucing) dan RM 35 (anjing), jauh di atas biaya internal " +
+        "shelter. Angka sekali bayarnya berada di dalam atau di bawah " +
+        "rentang vet swasta (panduan Oyen 2026 untuk Malaysia: " +
+        "vaksinasi RM 40\u201380 per dosis untuk kucing, RM 50\u2013100 " +
+        "untuk anjing; sterilisasi RM 120\u2013250 untuk kucing dan " +
+        "RM 180\u2013800 untuk anjing tergantung jenis kelamin) dan di " +
+        "bawah paket adopsi SPCA Selangor (RM 280 kucing / RM 350 " +
+        "anjing, termasuk vaksin pertama, obat cacing, dan steril " +
+        "wajib). Shelter tetap sebaiknya mengganti tabel ini dengan " +
+        "angka mereka sendiri. Sumber: " +
+        "<a href='https://www.spca.org.my/what-you-can-do-to-help/adopt/'>" +
+        "SPCA Selangor \u2014 Adopt</a>, " +
+        "<a href='https://www.oyen.my/post/vet-cost-malaysia-2026'>" +
+        "Oyen \u2014 biaya vet di Malaysia 2026</a>.",
       dataWarnReal: "Model dilatih dari data starter asli lomba (14.993 listing historis; hewan contoh di atas hanya ilustrasi). Listing historis bukan data shelter live, dan asosiasi bukan efek sebab-akibat.",
       modelNoteReal: " (data uji terpisah, data starter asli).",
       modelNoteSynthetic: " (hanya cek pipeline data sintetis).",
@@ -848,7 +930,8 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     estimateNeed: estimateNeed, sponsorPackages: sponsorPackages,
     allocateBudget: allocateBudget, makeId: makeId,
     parseMoneySen: parseMoneySen,
-    formatRM: formatRM, validatePet: validatePet,
+    formatRM: formatRM, formatDecimal: formatDecimal,
+    formatInt: formatInt, formatTrim: formatTrim, validatePet: validatePet,
     expectedDays: expectedDays, roundHalfUp: roundHalfUp,
     STRINGS: STRINGS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
@@ -868,7 +951,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
                "'": "&#39;" }[c];
     });
   }
-  function pct1(x) { return (Math.round(x * 1000) / 10).toFixed(1); }
+  function pct1(x) { return formatDecimal(x * 100, lang, 1); }
   function pct0(x) { return String(Math.round(x * 100)); }
 
   var queue = [], current = null, chosenPkg = "days30";
@@ -986,25 +1069,26 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       return rows.map(function (c) {
         var label = model.feature_labels[c.feature][lang];
         return "<li>" + arrow + " " + esc(label) + " (" +
-          (c.value > 0 ? "+" : "") + c.value.toFixed(2) + ")</li>";
+          (c.value > 0 ? "+" : "") + formatDecimal(c.value, lang, 2) +
+          ")</li>";
       }).join("");
     }
     var bd = a.need.breakdown;
     var rows = "<tr><td>" + s.dailyCare + "</td><td>" +
-      s.dailyCalc(formatRM(bd.baseSen), bd.sizeMult,
-                  bd.healthSen ? formatRM(bd.healthSen) : null,
+      s.dailyCalc(formatRM(bd.baseSen, lang), formatTrim(bd.sizeMult, lang, 2),
+                  bd.healthSen ? formatRM(bd.healthSen, lang) : null,
                   bd.quantity) +
-      "</td><td class='num'>" + formatRM(a.need.dailySen) + "</td></tr>" +
+      "</td><td class='num'>" + formatRM(a.need.dailySen, lang) + "</td></tr>" +
       "<tr><td>" + s.stay(a.need.expectedDays) + "</td><td>" +
-      s.stayCalc(formatRM(a.need.dailySen), a.need.expectedDays) +
-      "</td><td class='num'>" + formatRM(a.need.staySen) + "</td></tr>" +
+      s.stayCalc(formatRM(a.need.dailySen, lang), a.need.expectedDays) +
+      "</td><td class='num'>" + formatRM(a.need.staySen, lang) + "</td></tr>" +
       a.need.oneOff.map(function (i) {
         return "<tr><td>" + s[i.key] + "</td><td>—</td>" +
-          "<td class='num'>" + formatRM(i.sen) + "</td></tr>";
+          "<td class='num'>" + formatRM(i.sen, lang) + "</td></tr>";
       }).join("") +
       "<tr><th>" + s.total + " <span class='assump-tag'>" +
       s.totalAssumption + "</span></th><th></th><th class='num'>" +
-      formatRM(a.need.totalSen) + "</th></tr>";
+      formatRM(a.need.totalSen, lang) + "</th></tr>";
 
     $("result").innerHTML =
       "<p class='risk-head' tabindex='-1' id='result-head'>" +
@@ -1016,7 +1100,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       "<p>" + (a.bin
         ? s.interval(pct1(a.risk), pct0(a.bin.wilson95[0]),
                      pct0(a.bin.wilson95[1]), pct0(a.bin.observed_rate),
-                     a.bin.n)
+                     formatInt(a.bin.n, lang))
         : pct1(a.risk) + "%") + "</p>" +
       "<p class='warn'>" + s.riskWarn(model.metrics.model_test_calibrated.auc,
         Math.round(model.metrics.model_test_calibrated["accuracy_at_0.5"] * 100)) + "</p>" +
@@ -1028,8 +1112,8 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       s.colItem + "</th><th>" + s.colCalc + "</th><th class='num'>" +
       s.colAmt + "</th></tr></thead><tbody>" + rows + "</tbody></table>" +
       (a.need.daysLow != null ? "<p>" + s.stayRange(a.need.daysLow,
-        a.need.daysHigh, formatRM(a.need.totalLowSen),
-        formatRM(a.need.totalHighSen)) + "</p>" : "") +
+        a.need.daysHigh, formatRM(a.need.totalLowSen, lang),
+        formatRM(a.need.totalHighSen, lang)) + "</p>" : "") +
       "<p class='hint'>" + s.assumptions + "</p>";
     renderPackages();
   }
@@ -1046,7 +1130,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
         return "<label class='pkg'><input type='radio' name='pkg' value='" +
           pk.key + "'" + (pk.key === chosenPkg ? " checked" : "") + "> " +
           "<span>" + esc(pkgLabel(pk)) + "</span>" +
-          "<span class='amt'>" + formatRM(pk.sen) + "</span></label>";
+          "<span class='amt'>" + formatRM(pk.sen, lang) + "</span></label>";
       }).join("") +
       "<p aria-live='polite' id='pkg-chosen'></p></fieldset>";
     Array.prototype.forEach.call(
@@ -1063,7 +1147,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     if (!el || !current) return;
     var pk = sponsorPackages(current.need)
       .filter(function (p) { return p.key === chosenPkg; })[0];
-    el.innerHTML = t().pkgChosen(esc(pkgLabel(pk)), formatRM(pk.sen),
+    el.innerHTML = t().pkgChosen(esc(pkgLabel(pk)), formatRM(pk.sen, lang),
                                   esc(displayName(current)));
   }
 
@@ -1093,15 +1177,16 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       var got = byId[a.id];
       return "<li><div class='row'><span><b>" + esc(displayName(a)) + "</b> " +
         (a.sample ? "<span class='sample-tag'>" + s.sample + "</span>" : "") +
-        "<br>" + s.needLine(pct1(a.risk), formatRM(a.need.totalSen)) +
-        (got ? "<br>" + s.allocated(formatRM(got.sen), got.coversPct,
+        "<br>" + s.needLine(pct1(a.risk), formatRM(a.need.totalSen, lang)) +
+        (got ? "<br>" + s.allocated(formatRM(got.sen, lang),
+                                     formatDecimal(got.coversPct, lang, 1),
                                      got.daysCovered) : "") +
         "</span><button type='button' class='small' data-remove='" +
         esc(a.id) + "' aria-label='" + esc(s.removeAria(displayName(a))) +
         "'>" + s.remove + "</button></div></li>";
     }).join("") + "</ul><p>" + s.budgetSummary(
-      formatRM(alloc.allocatedSen), formatRM(alloc.unspentSen),
-      formatRM(budgetSen)) + "</p>";
+      formatRM(alloc.allocatedSen, lang), formatRM(alloc.unspentSen, lang),
+      formatRM(budgetSen, lang)) + "</p>";
     Array.prototype.forEach.call(
       document.querySelectorAll("[data-remove]"), function (btn) {
         btn.addEventListener("click", function () {
@@ -1113,36 +1198,53 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       });
   }
 
+  // Thousands separators in the model's source label follow the UI
+  // language (14,993 EN / 14.993 ID); the label text itself is the
+  // model's own provenance string.
+  function localizeSource(s) {
+    if (lang !== "id") return s;
+    var out = String(s), prev;
+    do { prev = out; out = out.replace(/(\d),(\d{3}\b)/g, "$1.$2"); }
+    while (out !== prev);
+    return out;
+  }
+
   function renderMethod() {
     var s = t(), m = model.metrics;
     var calRows = (model.calibration_bins || []).map(function (b) {
       return "<tr><td>" + pct0(b.p_min) + "–" + pct0(b.p_max) +
-        "%</td><td class='num'>" + b.n + "</td><td class='num'>" +
+        "%</td><td class='num'>" + formatInt(b.n, lang) +
+        "</td><td class='num'>" +
         pct1(b.mean_predicted) + "%</td><td class='num'>" +
         pct1(b.observed_rate) + "%</td><td class='num'>" +
         pct0(b.wilson95[0]) + "–" + pct0(b.wilson95[1]) + "%</td></tr>";
     }).join("");
     var seg = m.segment_metrics_test || {};
     function segLine(key, label) {
-      return seg[key] ? "<li>" + label + ": AUC " + seg[key].auc +
-        ", n=" + seg[key].n + "</li>" : "";
+      return seg[key] ? "<li>" + label + ": AUC " +
+        formatDecimal(seg[key].auc, lang, 4) +
+        ", n=" + formatInt(seg[key].n, lang) + "</li>" : "";
     }
     $("method-body").innerHTML =
       "<p>" + (model.is_synthetic ? s.dataWarnSynthetic : s.dataWarnReal) + "</p>" +
       "<p>" + s.methodModel({
         features: model.features.length,
-        a: model.calibration.a, b: model.calibration.b,
-        n: m.model_test_calibrated.n, auc: m.model_test_calibrated.auc,
-        logLoss: m.model_test_calibrated.log_loss,
-        brier: m.model_test_calibrated.brier,
-        baseAuc: m.baseline_prevalence_test.auc,
-        baseLogLoss: m.baseline_prevalence_test.log_loss,
-        baseBrier: m.baseline_prevalence_test.brier,
+        a: formatDecimal(model.calibration.a, lang, 6),
+        b: formatDecimal(model.calibration.b, lang, 6),
+        n: formatInt(m.model_test_calibrated.n, lang),
+        auc: formatDecimal(m.model_test_calibrated.auc, lang, 4),
+        logLoss: formatDecimal(m.model_test_calibrated.log_loss, lang, 4),
+        brier: formatDecimal(m.model_test_calibrated.brier, lang, 4),
+        baseAuc: formatDecimal(m.baseline_prevalence_test.auc, lang, 4),
+        baseLogLoss: formatDecimal(m.baseline_prevalence_test.log_loss,
+                                   lang, 4),
+        baseBrier: formatDecimal(m.baseline_prevalence_test.brier, lang, 4),
         groupedAuc: m.grouped_rescuer_validation
-          ? m.grouped_rescuer_validation.model_grouped_test_calibrated.auc
+          ? formatDecimal(m.grouped_rescuer_validation
+              .model_grouped_test_calibrated.auc, lang, 4)
           : null,
         groupedN: m.grouped_rescuer_validation
-          ? m.grouped_rescuer_validation.test_n : null,
+          ? formatInt(m.grouped_rescuer_validation.test_n, lang) : null,
       }) + "</p>" +
       "<ul>" + segLine("cat", s.cat) + segLine("dog", s.dog) +
       segLine("age_lt_6m", s.segAgeLt) + segLine("age_6_24m", s.segAgeMid) +
@@ -1153,10 +1255,14 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       s.calibObserved + "</th><th class='num'>" + s.calibWilson +
       "</th></tr></thead><tbody>" + calRows +
       "</tbody></table>" +
-      "<p>" + s.methodMoney(esc(model.data_source)) + "</p>";
+      "<p>" + s.methodCosts + "</p>" +
+      "<p>" + s.methodMoney(esc(localizeSource(model.data_source))) +
+      "</p>";
     $("model-note").textContent =
-      "Sponsor-a-Stay v" + model.version + " · " + model.data_source +
-      " · test AUC " + m.model_test_calibrated.auc +
+      "Sponsor-a-Stay v" + model.version + " · " +
+      localizeSource(model.data_source) +
+      (lang === "id" ? " · AUC uji " : " · test AUC ") +
+      formatDecimal(m.model_test_calibrated.auc, lang, 4) +
       (model.is_synthetic ? s.modelNoteSynthetic : s.modelNoteReal);
   }
 
@@ -1271,7 +1377,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     // Screen readers announce the slider's own value; amounts typed
     // above RM 1,000 live in the number field (see the hint text).
     $("budget-range").setAttribute("aria-valuetext",
-      formatRM(Math.round(+$("budget-range").value * 100)));
+      formatRM(Math.round(+$("budget-range").value * 100), lang));
   }
   $("budget-num").addEventListener("input", function () {
     var sen = parseMoneySen($("budget-num").value);

@@ -46,7 +46,12 @@ Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponso
   the total row itself is labelled a planning assumption.
 - Top factors pushing this pet's risk up/down, from model coefficients.
 - Full cost breakdown per component with explicit assumptions (planning
-  figures a shelter can replace, not measured prices).
+  figures a shelter can replace, not measured prices), anchored in
+  "How it works" to published Malaysian figures: SPCA Selangor housing
+  donation tiers (RM 250/month cat, RM 415/month dog) and adoption
+  packages (RM 280/RM 350), Oyen 2026 private-vet ranges, and
+  commercial boarding (~RM 28/RM 35 a night) — see `DATA_SOURCES.md`.
+  The demo daily base (RM 6 cat / RM 9 dog) sits below the SPCA tiers.
 - Money is integer sen end to end. Daily cost rounded half-up once;
   packages are exact multiples; budget allocation (highest risk first,
   daily care paid before one-offs) always satisfies
@@ -64,7 +69,7 @@ Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponso
   per-segment metrics (cat/dog, age bands, health).
 
 **Easy to access**
-- Static demo, one self-contained `index.html` (~77 KB, model + app
+- Static demo, one self-contained `index.html` (~83 KB, model + app
   inlined), works offline from `file://`, no server, no
   paid API, system fonts, no external requests. Dark mode follows
   `prefers-color-scheme`; the full "How it works" section is bilingual.
@@ -171,7 +176,7 @@ Not tested automatically (needs a human / real devices before submit):
 ## Cost estimate per 1,000 users
 
 - Inference: client-side arithmetic → **RM 0** marginal, no API keys.
-- Hosting: one ~77 KB static file on GitHub Pages free tier = RM 0;
+- Hosting: one ~83 KB static file on GitHub Pages free tier = RM 0;
   budgeting
   ~RM 25/month (small paid tier + domain) at 1,000 monthly users is
   **≈ RM 25 per 1,000 users per month**, RM 0 on a free tier. Recompute
@@ -185,4 +190,6 @@ Not tested automatically (needs a human / real devices before submit):
 2. Final writeup pass: fill remaining [bracketed] links (notebook, video),
    stay ≤ 1,500 words.
 3. Human accessibility pass (above) and, ideally, one real
-   shelter/rescuer to sanity-check costs and package framing.
+   shelter/rescuer to sanity-check costs and package framing
+   (initial published-price research done 2026-12-18, see
+   `DATA_SOURCES.md`; a real shelter's own figures are still ideal).

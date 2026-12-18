@@ -76,4 +76,22 @@ assert.strictEqual(app.expectedDays(0.5, null), 53);
   }
 }
 
+// Locale number display: EN dot decimals / ID comma decimals,
+// thousands separators swapped; money parsing accepts both separators.
+{
+  assert.strictEqual(app.formatRM(123456, "en"), "RM 1,234.56");
+  assert.strictEqual(app.formatRM(123456, "id"), "RM 1.234,56");
+  assert.strictEqual(app.formatRM(600, "id"), "RM 6,00");
+  assert.strictEqual(app.formatDecimal(0.6718, "en", 4), "0.6718");
+  assert.strictEqual(app.formatDecimal(0.6718, "id", 4), "0,6718");
+  assert.strictEqual(app.formatDecimal(0.5, "id", 2), "0,50");
+  assert.strictEqual(app.formatInt(14993, "en"), "14,993");
+  assert.strictEqual(app.formatInt(14993, "id"), "14.993");
+  assert.strictEqual(app.formatTrim(0.8, "id", 2), "0,8");
+  assert.strictEqual(app.parseMoneySen("150.50"), 15050);
+  assert.strictEqual(app.parseMoneySen("150,50"), 15050);
+  assert.ok(app.STRINGS.id.riskWarn(0.6718, 62).includes("0,6718"));
+  assert.ok(!app.STRINGS.id.riskWarn(0.6718, 62).includes("0.6718"));
+}
+
 console.log("test_demo.js: all assertions passed");

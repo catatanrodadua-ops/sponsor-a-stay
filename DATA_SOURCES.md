@@ -41,11 +41,39 @@ code or copy was reused.
   https://www.tensorflow.org/tutorials/structured_data/preprocessing_layers
   https://auto.gluon.ai/1.0.0/tutorials/tabular/tabular-multimodal.html
 
+## Real-world cost anchors (researched 2026-12-18)
+
+The starter data has no cost fields, so the demo cost table (RM 6/day
+cat, RM 9/day dog before size/health adjustments; vaccination RM 80,
+deworming RM 30, sterilisation RM 150 cat / RM 250 dog) remains a
+stated planning assumption. These published Malaysian figures anchor
+where it sits; the demo table itself was not changed to match them:
+
+| Figure | Value | Source |
+|---|---|---|
+| SPCA Selangor adoption package, cat | RM 280 (first vaccination, deworming, compulsory sterilisation, carrier) | SPCA Selangor official site, Adopt page: https://www.spca.org.my/what-you-can-do-to-help/adopt/ (accessed 2026-12-18) |
+| SPCA Selangor adoption package, dog | RM 350 (3 vaccinations, deworming, sterilisation) | Same official Adopt page (accessed 2026-12-18) |
+| SPCA Selangor monthly housing donation tier, cat | RM 250/month (≈RM 8.2/day) | Secondary source akta.pro quoting spca.org.my (accessed 2026-12-18); published donation tier, not verified as an official price on the SPCA site itself |
+| SPCA Selangor monthly housing donation tier, dog | RM 415/month (≈RM 13.6/day) | Same secondary source and caveat |
+| Private-vet vaccination, cat | RM 40–80 per dose | Oyen, vet cost guide Malaysia 2026: https://www.oyen.my/post/vet-cost-malaysia-2026 (accessed 2026-12-18) |
+| Private-vet vaccination, dog | RM 50–100 per dose | Same Oyen guide |
+| Private-vet sterilisation, cat | RM 120–180 male, RM 150–250 female | Same Oyen guide |
+| Private-vet sterilisation, dog | RM 180–300 male, RM 300–800 female | Same Oyen guide |
+| Commercial boarding, basic | from ~RM 28/night cat, ~RM 35/night dog | pet-malaysia.com (accessed 2026-12-18); commercial price, far above a shelter's internal cost |
+
+Reading: the demo daily base (RM 6/RM 9) sits below SPCA Selangor's
+published housing tiers (≈RM 8.2/RM 13.6 a day) and far below
+commercial boarding; the one-off vaccination/sterilisation figures sit
+inside or below the private-vet ranges and below the SPCA adoption
+packages. A sanity-check with a real shelter is still ideal before
+claiming these as any specific shelter's costs.
+
 ## Limitations
 
 - Historical listings, not live shelter data; no cost/fundraising fields
   exist in the starter data, so the demo cost table remains a stated
-  planning assumption shelters can replace.
+  planning assumption shelters can replace (anchored to the published
+  figures above, not measured from a partner shelter).
 - Health segment is thin (481 minor + 34 serious of 14,993).
 - Speed 4 is censored (not adopted after 100 days); expected-days
   mapping caps it at a stated 120 days.
