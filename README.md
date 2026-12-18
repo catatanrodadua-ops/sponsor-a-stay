@@ -75,6 +75,7 @@ Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponso
 | `WRITEUP.md` | Draft Kaggle Writeup (English, 1,133 words incl. draft notes; limit 1,500), real-data metrics with [bracketed] items to fill. |
 | `DATA_SOURCES.md` | Research notes on the starter dataset/schema. |
 | `VIDEO_SCRIPT.md` | Demo video script (≤3 min) with shot list. |
+| `cover.png` / `make_cover.py` | Writeup cover image (1200×630) and its generator script. |
 | `LICENSE` / `.gitignore` | MIT licence; raw competition data (`data/`, `*.csv`) is never committed. |
 
 ## Run it
@@ -167,7 +168,7 @@ Not tested automatically (needs a human / real devices before submit):
 
 ## Still missing before this can be submitted
 
-1. **Demo video ≤ 3 minutes** (YouTube) + cover image/screenshots.
+1. **Demo video ≤ 3 minutes** (YouTube) + screenshots (cover image done).
 2. Final writeup pass: fill remaining [bracketed] links (notebook, video),
    stay ≤ 1,500 words.
 3. Human accessibility pass (above) and, ideally, one real
