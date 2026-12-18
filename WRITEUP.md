@@ -106,8 +106,8 @@ funded or adopted, and shelters verify identity before payouts.
 Inference is 34 multiply-adds in the donor's browser. Hosting the
 static files on a free tier costs effectively RM 0 at this scale; even
 budgeting RM 25/month for a small paid tier and domain, that is
-**≈ RM 25 per 1,000 monthly users** worst case, and RM 0 on a free tier
-[recompute with the final host]. One converted sponsor at RM 50/month
+**≈ RM 25 per 1,000 monthly users** worst case; the live demo
+runs on GitHub Pages' free tier, so actual hosting cost is RM 0. One converted sponsor at RM 50/month
 covers roughly 3–10 days of care for a typical pet in our cost table,
 so a handful of sponsors per shelter per month pays for the system many
 times over. We claim no fundraising lift until tested with a real
@@ -128,7 +128,7 @@ which is what the packages provide.
 
 ## Links
 
-- Live demo: [URL — must stay online through judging]
+- Live demo: https://catatanrodadua-ops.github.io/sponsor-a-stay/
 - Public notebook: [Kaggle notebook URL]
-- Code repository: [GitHub URL]
+- Code repository: https://github.com/catatanrodadua-ops/sponsor-a-stay
 - Demo video (≤ 3 min): [YouTube URL]

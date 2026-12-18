@@ -69,7 +69,9 @@ holdout. Then the offline demo on a phone-width screen.
 
 ### 2:30–2:45 — Close
 **On screen:** Back to the sponsor packages; end card with demo URL,
-notebook, and repository links [isi setelah hosting/repo jadi].
+notebook, and repository links:
+https://catatanrodadua-ops.github.io/sponsor-a-stay/
+https://github.com/catatanrodadua-ops/sponsor-a-stay
 
 > "We claim no fundraising lift until it's tested with a real shelter.
 > What Sponsor-a-Stay already provides is the trust and specificity
@@ -87,7 +89,7 @@ notebook, and repository links [isi setelah hosting/repo jadi].
   reader (belum — ada di checklist README).
 - Subtitle Inggris wajib (banyak juri menonton tanpa suara).
 - Jangan tampilkan data mentah lomba, username/password, atau tab lain.
-- Akhiri dengan URL demo, notebook publik, dan repo — ketiganya masih
-  placeholder di `WRITEUP.md` sampai hosting dan repo selesai.
+- Akhiri dengan URL demo (https://catatanrodadua-ops.github.io/sponsor-a-stay/),
+  notebook publik (menyusul setelah upload Kaggle), dan repo (https://github.com/catatanrodadua-ops/sponsor-a-stay).
 - Durasi final harus ≤ 3:00; kalau narasi terasa cepat, potong kalimat
   di bagian 2:00–2:30 dulu, bukan bagian demo.

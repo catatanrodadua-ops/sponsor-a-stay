@@ -9,6 +9,7 @@ final submission 28 Feb 2027 23:59 UTC = 1 Mar 2027 07:59 WITA;
 US$50,000 total prizes). James's Kaggle account `catatanrodadua` is
 verified joined; nothing has been submitted on Kaggle yet. Public repo:
 https://github.com/catatanrodadua-ops/sponsor-a-stay
+Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponsor-a-stay/
 
 ## What v3 changed (real starter data refit)
 
@@ -151,7 +152,8 @@ Not tested automatically (needs a human / real devices before submit):
 ## Cost estimate per 1,000 users
 
 - Inference: client-side arithmetic → **RM 0** marginal, no API keys.
-- Hosting: ~63 KB of static files. Free tiers cover this; budgeting
+- Hosting: ~63 KB of static files on GitHub Pages free tier = RM 0;
+  budgeting
   ~RM 25/month (small paid tier + domain) at 1,000 monthly users is
   **≈ RM 25 per 1,000 users per month**, RM 0 on a free tier. Recompute
   with the final host before submitting.
@@ -160,9 +162,8 @@ Not tested automatically (needs a human / real devices before submit):
 
 ## Still missing before this can be submitted
 
-1. **Demo hosting** with a public URL that stays online through judging
-   (e.g. GitHub Pages / Cloudflare Pages free tier).
-2. **Demo video ≤ 3 minutes** (YouTube) + cover image/screenshots.
-3. Final writeup pass: fill [bracketed] links/costs, stay ≤ 1,500 words.
-4. Human accessibility pass (above) and, ideally, one real
+1. **Demo video ≤ 3 minutes** (YouTube) + cover image/screenshots.
+2. Final writeup pass: fill remaining [bracketed] links (notebook, video),
+   stay ≤ 1,500 words.
+3. Human accessibility pass (above) and, ideally, one real
    shelter/rescuer to sanity-check costs and package framing.
