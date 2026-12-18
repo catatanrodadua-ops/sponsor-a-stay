@@ -135,3 +135,105 @@ assert.strictEqual(app.expectedDays(0.5, null), 53);
 }
 
 console.log("test_demo.js: all assertions passed");
+
+// ---- platform simulation layer ----
+{
+  global.window = {};
+  delete require.cache[require.resolve("./model.js")];
+  require("./model.js");
+  const model = global.window.SPONSOR_MODEL;
+  const pets = app.computeSamplePets(model);
+  assert.strictEqual(pets.length, 12);
+  assert.strictEqual(app.SAMPLE_SHELTERS.length, 3);
+  for (const p of pets) {
+    assert.ok(p.risk > 0 && p.risk < 1, p.name + " risk");
+    const catSum = Object.values(p.need.categories)
+      .reduce((s, v) => s + v, 0);
+    assert.strictEqual(catSum, p.targetMinor, p.name + " categories sum");
+    assert.ok(p.raisedMinor <= p.targetMinor);
+    assert.strictEqual(p.sample, true);
+  }
+  // Multi-currency formatting/parsing (IDR whole rupiah, others sen).
+  assert.strictEqual(app.formatMoney(2640000, "IDR", "id"),
+                     "Rp 2.640.000");
+  assert.strictEqual(app.formatMoney(60000, "SGD", "en"), "S$ 600.00");
+  assert.strictEqual(app.formatMoney(123456, "USD", "id"),
+                     "US$ 1.234,56");
+  assert.strictEqual(app.parseMoneyMinor("50000", "IDR"), 50000);
+  assert.strictEqual(app.parseMoneyMinor("50.5", "IDR"), null);
+  assert.strictEqual(app.parseMoneyMinor("50,50", "MYR"), 5050);
+  // Cost tables are per-country prices, not symbol swaps.
+  assert.notStrictEqual(app.DEFAULT_COST_TABLES.IDR.vaccine,
+                        app.DEFAULT_COST_TABLES.MYR.vaccine);
+
+  // Ranking modes: risk default, priority formula, waiting.
+  const items = [
+    { id: "a", name: "A", risk: 0.9, daysWaiting: 0,
+      targetMinor: 1000, raisedMinor: 900 },
+    { id: "b", name: "B", risk: 0.8, daysWaiting: 90,
+      targetMinor: 1000, raisedMinor: 0 },
+    { id: "c", name: "C", risk: 0.5, daysWaiting: 200,
+      targetMinor: 1000, raisedMinor: 0 },
+  ];
+  assert.strictEqual(app.rankPets(items, "risk")[0].id, "a");
+  assert.strictEqual(app.rankPets(items, "waiting")[0].id, "c");
+  const pr = app.priorityScore(items[1]);
+  assert.ok(Math.abs(pr.score - (0.8 * 0.8 + 0.1 + 0.1)) < 1e-9);
+  assert.strictEqual(app.rankPets(items, "priority")[0].id, "b");
+  // Allocation invariant + cap at unfunded remainder in every mode.
+  for (const mode of ["risk", "priority", "waiting"]) {
+    const r = app.allocateBudgetMode(items, 1500, mode);
+    assert.strictEqual(r.allocatedMinor + r.unspentMinor, 1500, mode);
+    for (const plan of r.plan) {
+      const it = items.find(x => x.id === plan.id);
+      assert.ok(plan.minor <= it.targetMinor - it.raisedMinor);
+    }
+  }
+
+  // Share links round-trip; ref sanitised; engagement != funds.
+  const link = app.buildShareLink("https://x.test/app?old=1#/explore",
+                                  "pet-milo", "WhatsApp!!");
+  assert.strictEqual(link,
+    "https://x.test/app?pet=pet-milo&ref=whatsapp#/pet/pet-milo");
+  const parsed = app.parseShareParams("?pet=pet-milo&ref=wa",
+                                      "#/pet/pet-milo");
+  assert.deepStrictEqual(parsed, { pet: "pet-milo", ref: "wa" });
+  assert.strictEqual(app.parseShareParams("", "#/explore").pet, null);
+
+  // Anti-abuse: rate limiter, caps, rapid-repeat flag + block.
+  const rl = app.createRateLimiter(3, 1000);
+  assert.ok(rl.check(0).ok && rl.check(1).ok && rl.check(2).ok);
+  assert.ok(!rl.check(3).ok);
+  assert.ok(rl.check(1001).ok);
+  const pet = pets[0];
+  const state = app.defaultPlatformState();
+  assert.strictEqual(app.simulateDonation(state, pet, 0, 0, "x").error,
+                     "amount");
+  assert.strictEqual(app.simulateDonation(
+    state, pet, pet.targetMinor, 0, "x").error, "exceeds");
+  let now = 100000;
+  for (let i = 0; i < 5; i++) {
+    const r = app.simulateDonation(state, pet, 100, now + i, "test");
+    assert.ok(r.ok, "donation " + i);
+    assert.strictEqual(r.donation.simulation, true);
+    state.donations.push(r.donation);
+    if (i >= 3) assert.ok(r.flags.includes("rapid-repeat"));
+  }
+  assert.strictEqual(app.simulateDonation(state, pet, 100, now + 9,
+                                          "test").error, "rate");
+
+  // Storage migration: v1 queue preserved, v2 round-trips, junk null.
+  const v1 = { v: 1, budget: "200",
+               queue: [{ id: "pet-1", sample: true, pet: {} }] };
+  const migrated = app.migrateState(v1);
+  assert.strictEqual(migrated.v, 2);
+  assert.strictEqual(migrated.queue.length, 1);
+  assert.strictEqual(migrated.budget, "200");
+  assert.deepStrictEqual(migrated.donations, []);
+  assert.strictEqual(app.migrateState(null), null);
+  assert.strictEqual(app.migrateState({ v: 99 }), null);
+  assert.strictEqual(app.migrateState("junk"), null);
+  const v2 = app.migrateState({ ...app.defaultPlatformState(),
+    donations: [{ id: "d1" }] });
+  assert.strictEqual(v2.donations.length, 1);
+}

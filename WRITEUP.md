@@ -19,9 +19,23 @@ decimal places. Simple means a donor or judge finishes in three steps.
 
 ## What we built
 
-Sponsor-a-Stay is a static web app (~173 KB, works offline, no server, no
+Sponsor-a-Stay is a static web app (~250 KB, works offline, no server, no
 paid API) with a real model under the hood, in English and Bahasa
-Indonesia:
+Indonesia. Around the analysis core sits a fundraising-platform demo —
+home, explore, pet profiles with itemised targets and progress,
+simulated checkout, share-to-sponsor campaign links, and shelter /
+donor / admin dashboards. That layer is a **transparent simulation**:
+sample shelters and pets (SVG illustrations, never competition
+photos), donations simulated and recorded only on the visitor's
+device, labelled on every view; no real money moves. Sample-pet risk
+is computed live by the same model and targets come from shelter cost
+tables in MYR/IDR/SGD/USD that shelters edit in their own currency
+(local prices, not symbol swaps). Ranking defaults to risk-only —
+simulation on the real data showed it near-optimal for reaching pets
+that truly wait long (79–86% of funds vs ~50% random); an opt-in AI
+Rescue Priority mode (80% risk + 10% urgency + 10% funding gap, all
+components shown) trades a little targeting accuracy for fairness.
+The core flow:
 
 1. **Enter the pet.** Only the basics up front (type, age, size, health,
    photos, vaccination/deworming/sterilisation); optional details fold
@@ -54,14 +68,12 @@ Indonesia:
    allocated + unspent always equals the budget to the sen — including
    a RM 5 budget, which is allocated in full as partial funding.
 
-Accessibility is part of the product, not an afterthought: semantic
-HTML, labelled fields, visible keyboard focus, logical tab order, WCAG
-AA text contrast (measured 5.7:1–15.8:1), ≥44 px touch targets, risk
-shown as text and symbol rather than colour alone, live regions for
-results, reduced-motion support, and a layout that works from a 360 px
-phone to a desktop. The same arithmetic runs in Python and JavaScript;
-we verified identical risk, cost, and allocation outputs, including
-edge cases (newborn, zero fee, zero photos, tiny budgets).
+Accessibility is part of the product: semantic HTML, labelled fields,
+visible keyboard focus, WCAG AA contrast (measured 5.7:1–15.8:1),
+≥44 px touch targets, risk as text and symbol not colour alone, live
+regions, reduced-motion support, 360 px phone to desktop. Python and
+JavaScript arithmetic verified identical, including edge cases
+(newborn, zero fee/photos, tiny budgets).
 
 ## Data and validation
 
@@ -104,22 +116,29 @@ expected directions, reported as associations.
 ## Who pays, and how money reaches shelters
 
 Donors pay for a package attached to a specific pet; the platform's job
-is matching and accounting. In production the payment rail is the
-shelter's existing donation channel (bank transfer / e-wallet / card via
-a payment provider), with Sponsor-a-Stay recording which package each
-payment funded and reporting coverage back ("your RM 50 covered 6 days
-of Milo's care"). Shelters set their own cost table. Anti-abuse basics:
-packages are capped at the costed need, a pet leaves the queue when
-funded or adopted, and shelters verify identity before payouts.
+is matching and accounting. In production (full design in
+ARCHITECTURE.md) payments run through a licensed provider per country
+(FPX/e-wallets, QRIS, cards/PayNow) with hosted checkout, so the
+platform never touches card data; donations count only when a
+signature-verified webhook confirms payment, in integer minor units,
+capped at the remaining costed need. Shelters verify identity before
+payouts, set their own cost table, and receive per-pet statements;
+donors see what their amount covered. Anti-abuse: rate limits,
+rapid-repeat flagging, share-source attribution kept strictly separate
+from money (engagement is never funds), server-side re-scoring, and
+audit logs. The demo implements the client-side layer of this and
+labels it simulation throughout.
 
 ## Operating cost vs funds raised
 
 Inference is 60 features, one dot product, and 500 shallow
-tree traversals in the donor's browser — still no server. Hosting the
-static files on a free tier costs effectively RM 0 at this scale; even
-budgeting RM 25/month for a small paid tier and domain, that is
-**≈ RM 25 per 1,000 monthly users** worst case; the live demo
-runs on GitHub Pages' free tier, so actual hosting cost is RM 0. One converted sponsor at RM 50/month
+tree traversals in the donor's browser — still no server. The demo on
+GitHub Pages' free tier costs **RM 0 per 1,000 users**, and RM 0 is
+claimed only for the demo. Production is not RM 0: roughly
+RM 25–150/month for hosting, database and domain at small scale
+(≈ RM 25–150 per 1,000 monthly users), plus provider fees of roughly
+1–3% per donation, paid by donor top-up, a transparent platform fee,
+or a CSR sponsor (ARCHITECTURE.md). One converted sponsor at RM 50/month
 covers roughly 3–10 days of care for a typical pet in our cost table,
 so a handful of sponsors per shelter per month pays for the system many
 times over. The care-cost table is a stated planning assumption,

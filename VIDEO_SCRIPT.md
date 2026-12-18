@@ -94,3 +94,14 @@ https://github.com/catatanrodadua-ops/sponsor-a-stay
   notebook publik (menyusul setelah upload Kaggle), dan repo (https://github.com/catatanrodadua-ops/sponsor-a-stay).
 - Durasi final harus ≤ 3:00; kalau narasi terasa cepat, potong kalimat
   di bagian 2:00–2:30 dulu, bukan bagian demo.
+
+
+## Catatan video final (setelah redesign platform)
+
+Video asuransi versi kalkulator 3-langkah sudah dibuat
+(`demo-video-insurance.mp4`). Video final harus menampilkan platform
+baru: homepage tagline "Fund the Wait, Not Just the Wish", explore +
+profil hewan (label simulasi terlihat), checkout simulasi, share
+WhatsApp, dashboard shelter/donatur, lalu analisis AI 3 langkah dan
+metrik jujur. Tetap ≤3 menit, sebut eksplisit bahwa donasi di demo
+adalah simulasi dan tidak ada uang nyata yang bergerak.

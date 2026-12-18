@@ -343,6 +343,390 @@
     } };
   }
 
+  // ------------------------------------------- platform (simulation) --
+  // Everything below is a TRANSPARENT SIMULATION layer around the real
+  // model: sample shelters/pets, simulated donations recorded only on
+  // this device, no real money ever moves. Risk figures are computed
+  // by the same v4 model from each sample pet's attributes, and targets
+  // come from the same shelter cost tables the shelter dashboard edits.
+  var CURRENCIES = {
+    MYR: { symbol: "RM ", decimals: 2 },
+    IDR: { symbol: "Rp ", decimals: 0 },
+    SGD: { symbol: "S$ ", decimals: 2 },
+    USD: { symbol: "US$ ", decimals: 2 },
+  };
+  // Default shelter cost tables per country, in minor units (sen for
+  // MYR/SGD/USD, whole rupiah for IDR). These are planning assumptions
+  // a shelter replaces with its own actual prices -- NOT currency
+  // conversions of one table. MYR matches the analysis cost table
+  // (daily base cat RM6 / dog RM9 split food + other care).
+  var DEFAULT_COST_TABLES = {
+    MYR: { dailyFood: { cat: 420, dog: 600 },
+           dailyOther: { cat: 180, dog: 300 },
+           medicineDaily: { "1": 0, "2": 400, "3": 1200 },
+           vaccine: 8000, deworm: 3000,
+           sterilize: { cat: 15000, dog: 25000 } },
+    IDR: { dailyFood: { cat: 12000, dog: 17000 },
+           dailyOther: { cat: 6000, dog: 8000 },
+           medicineDaily: { "1": 0, "2": 15000, "3": 40000 },
+           vaccine: 150000, deworm: 50000,
+           sterilize: { cat: 400000, dog: 700000 } },
+    SGD: { dailyFood: { cat: 300, dog: 450 },
+           dailyOther: { cat: 150, dog: 200 },
+           medicineDaily: { "1": 0, "2": 300, "3": 900 },
+           vaccine: 6000, deworm: 2500,
+           sterilize: { cat: 15000, dog: 25000 } },
+    USD: { dailyFood: { cat: 220, dog: 330 },
+           dailyOther: { cat: 110, dog: 170 },
+           medicineDaily: { "1": 0, "2": 250, "3": 800 },
+           vaccine: 4500, deworm: 1800,
+           sterilize: { cat: 11000, dog: 18000 } },
+  };
+  var SIZE_MULT = { "1": 0.8, "2": 1.0, "3": 1.35, "4": 1.7 };
+
+  function formatMoney(minor, currency, langCode) {
+    var c = CURRENCIES[currency] || CURRENCIES.MYR;
+    var sign = minor < 0 ? "-" : "";
+    var abs = Math.abs(Math.round(minor));
+    var pow = Math.pow(10, c.decimals);
+    var whole = groupInt(Math.floor(abs / pow), langCode);
+    if (!c.decimals) return sign + c.symbol + whole;
+    var frac = String(abs % pow);
+    while (frac.length < c.decimals) frac = "0" + frac;
+    return sign + c.symbol + whole +
+      (langCode === "id" ? "," : ".") + frac;
+  }
+  // Parse a typed major-unit amount into minor units for a currency.
+  function parseMoneyMinor(text, currency) {
+    var c = CURRENCIES[currency] || CURRENCIES.MYR;
+    if (typeof text !== "string") return null;
+    var m = /^\s*(\d+)(?:[.,](\d{1,2}))?\s*$/.exec(text);
+    if (!m) return null;
+    if (!c.decimals) return m[2] ? null : parseInt(m[1], 10);
+    return parseInt(m[1], 10) * 100 +
+      (m[2] ? parseInt((m[2] + "0").slice(0, 2), 10) : 0);
+  }
+
+  // Itemised funding target from a shelter cost table. Categories:
+  // food, medicine, vaccine, deworm, sterilize, other. Sum of the
+  // categories always equals totalMinor (integer minor units).
+  function estimateNeedTable(p, risk, table, model) {
+    var days = expectedDays(risk, model);
+    var mult = SIZE_MULT[String(p.maturitySize || 2)] || 1;
+    var qty = p.quantity || 1;
+    var foodDaily = roundHalfUp(table.dailyFood[p.type] * mult * qty);
+    var otherDaily = roundHalfUp(table.dailyOther[p.type] * mult * qty);
+    var medDaily = roundHalfUp(
+      (table.medicineDaily[String(p.health || 1)] || 0) * qty);
+    var cats = {
+      food: foodDaily * days,
+      medicine: medDaily * days,
+      vaccine: p.vaccinated !== "yes" ? table.vaccine : 0,
+      deworm: p.dewormed !== "yes" ? table.deworm : 0,
+      sterilize: p.sterilized !== "yes" ? table.sterilize[p.type] : 0,
+      other: otherDaily * days,
+    };
+    var total = Object.keys(cats).reduce(function (s, k) {
+      return s + cats[k];
+    }, 0);
+    return { days: days, categories: cats, totalMinor: total,
+             dailyMinor: foodDaily + otherDaily + medDaily };
+  }
+
+  // AI Rescue Priority. Simulation on the real starter data showed
+  // risk-only ordering is near-optimal for targeting accuracy, so risk
+  // stays the default everywhere; this score is an opt-in mode that
+  // trades a little targeting accuracy for urgency and funding-gap
+  // fairness. All three components are shown to the donor.
+  function priorityScore(item) {
+    var risk = Math.min(1, Math.max(0, item.risk || 0));
+    var urgency = Math.min(1, Math.max(0, (item.daysWaiting || 0) / 90));
+    if (item.pet && item.pet.health === 3) {
+      urgency = Math.min(1, urgency + 0.25);
+    }
+    var target = item.targetMinor != null ? item.targetMinor
+      : (item.need ? item.need.totalSen : 0);
+    var raised = item.raisedMinor || 0;
+    var gap = target > 0
+      ? Math.min(1, Math.max(0, 1 - raised / target)) : 0;
+    return { score: 0.8 * risk + 0.1 * urgency + 0.1 * gap,
+             risk: risk, urgency: urgency, gap: gap };
+  }
+  // mode: "risk" (default) | "priority" | "waiting".
+  function rankPets(items, mode) {
+    function key(it) {
+      if (mode === "priority") return priorityScore(it).score;
+      if (mode === "waiting") return it.daysWaiting || 0;
+      return it.risk || 0;
+    }
+    return items.slice().sort(function (a, b) {
+      var d = key(b) - key(a);
+      if (d !== 0) return d;
+      if ((b.daysWaiting || 0) !== (a.daysWaiting || 0)) {
+        return (b.daysWaiting || 0) - (a.daysWaiting || 0);
+      }
+      return String(a.id) < String(b.id) ? -1 : 1;
+    });
+  }
+  // Budget allocation in any ranking mode; same integer invariant as
+  // allocateBudget (allocated + unspent === budget). Items may carry
+  // need.totalSen (analysis queue) or targetMinor/raisedMinor
+  // (platform pets: allocation caps at the unfunded remainder).
+  function allocateBudgetMode(items, budgetMinor, mode) {
+    var left = Math.max(0, Math.floor(budgetMinor)), plan = [];
+    rankPets(items, mode || "risk").forEach(function (item) {
+      if (left <= 0) return;
+      var cap = item.targetMinor != null
+        ? Math.max(0, item.targetMinor - (item.raisedMinor || 0))
+        : item.need.totalSen;
+      var give = Math.min(left, cap);
+      if (give > 0) {
+        plan.push({ id: item.id, name: item.name, risk: item.risk,
+                    minor: give, sen: give,
+                    priority: priorityScore(item) });
+        left -= give;
+      }
+    });
+    return { plan: plan, allocatedMinor: budgetMinor - left,
+             allocatedSen: budgetMinor - left,
+             unspentMinor: left, unspentSen: left };
+  }
+
+  // Sample shelters and pets. Fictional, labelled as samples in the UI.
+  // Attributes feed the real model; daysWaiting and seedRaisedPct are
+  // stated simulation inputs, not measurements.
+  var SAMPLE_SHELTERS = [
+    { id: "sh-harapan", name: "Rumah Harapan Rescue (sample)",
+      city: "Selangor, Malaysia", currency: "MYR", verified: true,
+      story: { en: "A small volunteer shelter caring for about 60 cats and dogs, mostly local mixed breeds rescued from the street.",
+               id: "Shelter relawan kecil yang merawat sekitar 60 kucing dan anjing, kebanyakan ras campuran lokal hasil rescue dari jalanan." } },
+    { id: "sh-ceria", name: "Panti Ceria Hewan (contoh)",
+      city: "Yogyakarta, Indonesia", currency: "IDR", verified: true,
+      story: { en: "A community shelter that takes in injured strays and runs a weekly sterilisation clinic with local vets.",
+               id: "Shelter komunitas yang menampung hewan jalanan terluka dan mengadakan klinik sterilisasi mingguan bersama dokter hewan setempat." } },
+    { id: "sh-harbour", name: "Harbour Paws Society (sample)",
+      city: "Singapore", currency: "SGD", verified: false,
+      story: { en: "A foster-based rescue network. Verification documents are still being reviewed in this simulation.",
+               id: "Jaringan rescue berbasis foster. Dokumen verifikasinya masih ditinjau dalam simulasi ini." } },
+  ];
+  function samplePet(id, shelterId, name, type, ageMonths, gender, size,
+                     health, vaccinated, dewormed, sterilized, photoAmt,
+                     descLen, breedGroup, state, daysWaiting,
+                     seedRaisedPct, color, storyEn, storyId) {
+    return { id: id, shelterId: shelterId, sample: true,
+      daysWaiting: daysWaiting, seedRaisedPct: seedRaisedPct,
+      color: color, story: { en: storyEn, id: storyId },
+      pet: { name: name, hasName: true, type: type,
+        ageMonths: ageMonths, gender: gender, maturitySize: size,
+        furLength: 1, vaccinated: vaccinated, dewormed: dewormed,
+        sterilized: sterilized, health: health, quantity: 1, fee: 0,
+        videoAmt: 0, photoAmt: photoAmt, descriptionLen: descLen,
+        colorCount: 2, breedGroup: breedGroup, state: state } };
+  }
+  var SAMPLE_PETS = [
+    samplePet("pet-milo", "sh-harapan", "Milo", "dog", 48, "male", 3, 2,
+      "not-sure", "not-sure", "no", 2, 120, "mixed", 41326, 67, 30,
+      "#c97b3f",
+      "Milo was found near a market, thin and wary. He now greets volunteers at the gate, but adult mixed-breed dogs like him are passed over again and again.",
+      "Milo ditemukan di dekat pasar, kurus dan waspada. Sekarang ia menyambut relawan di gerbang, tapi anjing dewasa campuran seperti dia terus dilewati calon adopter."),
+    samplePet("pet-sasa", "sh-harapan", "Sasa", "cat", 12, "female", 1, 1,
+      "yes", "yes", "yes", 6, 420, "domestic", 41401, 9, 55,
+      "#8a8f98",
+      "Sasa is a gentle domestic cat, litter trained and playful. Healthy young cats usually find homes fast; her sponsorship mainly covers the short wait.",
+      "Sasa kucing domestik yang lembut, terlatih, dan suka bermain. Kucing muda sehat biasanya cepat dapat rumah; sponsornya terutama menutup masa tunggu yang singkat."),
+    samplePet("pet-bruno", "sh-harapan", "Bruno", "dog", 108, "male", 2, 3,
+      "yes", "yes", "yes", 1, 60, "mixed", 41327, 121, 18,
+      "#5d4630",
+      "Bruno is a senior dog with a serious skin condition that needs daily medicine. Seniors wait longest, and his care costs more every day.",
+      "Bruno anjing senior dengan masalah kulit serius yang butuh obat harian. Hewan senior paling lama menunggu, dan biaya perawatannya lebih besar setiap hari."),
+    samplePet("pet-luna-cat", "sh-harapan", "Luna", "cat", 3, "female", 1, 1,
+      "no", "no", "no", 3, 90, "domestic", 41326, 21, 12,
+      "#3f3a36",
+      "Luna is a three-month-old kitten, not yet vaccinated or sterilised. Kittens are many; the ones without good photos wait.",
+      "Luna anak kucing tiga bulan, belum divaksin dan belum steril. Anak kucing jumlahnya banyak; yang fotonya kurang bagus jadi menunggu."),
+    samplePet("pet-kira", "sh-harapan", "Kira", "dog", 18, "female", 3, 1,
+      "yes", "yes", "no", 4, 200, "cross", 41336, 44, 40,
+      "#d9b380",
+      "Kira is an energetic young cross-breed who needs sterilisation before adoption. She is friendly but big, and big dogs wait longer.",
+      "Kira anjing muda silangan yang energik dan perlu steril sebelum adopsi. Ia ramah tapi besar, dan anjing besar lebih lama menunggu."),
+    samplePet("pet-oyen", "sh-ceria", "Oyen", "cat", 30, "male", 2, 2,
+      "yes", "yes", "yes", 2, 150, "domestic", "unknown", 58, 35,
+      "#e08a2e",
+      "Oyen is a ginger street cat recovering from a leg injury. He is affectionate and ready, once his medicine course finishes.",
+      "Oyen kucing jalanan oranye yang sedang pulih dari luka kaki. Ia manja dan siap diadopsi setelah pengobatan selesai."),
+    samplePet("pet-belang", "sh-ceria", "Belang", "dog", 60, "male", 3, 1,
+      "not-sure", "not-sure", "no", 1, 70, "mixed", "unknown", 93, 22,
+      "#7a5c40",
+      "Belang is a calm five-year-old mixed-breed dog. Adult local dogs are the hardest to place, even the gentle ones.",
+      "Belang anjing campuran lima tahun yang tenang. Anjing lokal dewasa paling sulit dicarikan rumah, bahkan yang lembut sekalipun."),
+    samplePet("pet-putih", "sh-ceria", "Putih", "cat", 8, "female", 1, 1,
+      "yes", "no", "no", 5, 260, "domestic", "unknown", 15, 48,
+      "#e8e2d6",
+      "Putih is a white young cat who loves people. She still needs deworming and sterilisation before she can go home.",
+      "Putih kucing muda putih yang suka manusia. Ia masih perlu obat cacing dan steril sebelum bisa pulang ke rumah baru."),
+    samplePet("pet-joko", "sh-ceria", "Joko", "dog", 4, "male", 2, 2,
+      "no", "no", "no", 2, 80, "mixed", "unknown", 26, 8,
+      "#4c4c4c",
+      "Joko is a four-month-old puppy with a minor illness, found alone by a river. Puppies need vaccines before anything else.",
+      "Joko anak anjing empat bulan dengan sakit ringan, ditemukan sendirian di tepi sungai. Anak anjing butuh vaksin sebelum yang lain."),
+    samplePet("pet-pepper", "sh-harbour", "Pepper", "cat", 84, "female", 2, 2,
+      "yes", "yes", "yes", 3, 180, "cross", "unknown", 110, 26,
+      "#6b6f76",
+      "Pepper is a seven-year-old cat whose owner passed away. Older cats grieve quietly and are adopted slowly.",
+      "Pepper kucing tujuh tahun yang pemiliknya meninggal. Kucing tua berduka diam-diam dan lambat diadopsi."),
+    samplePet("pet-cocoa", "sh-harbour", "Cocoa", "dog", 24, "female", 2, 1,
+      "yes", "yes", "yes", 7, 350, "pure", "unknown", 6, 70,
+      "#8a5a33",
+      "Cocoa is a young named-breed dog with great photos. Pets like her usually go fast; she is the comparison case.",
+      "Cocoa anjing ras bernama muda dengan foto bagus. Hewan seperti dia biasanya cepat pergi; ia contoh pembandingnya."),
+    samplePet("pet-mochi", "sh-harbour", "Mochi", "cat", 5, "male", 1, 1,
+      "not-sure", "not-sure", "no", 0, 40, "domestic", "unknown", 33, 15,
+      "#cbb9a0",
+      "Mochi is a shy kitten with no listing photos yet. Listings without photos wait far longer in the data.",
+      "Mochi anak kucing pemalu yang belum punya foto listing. Listing tanpa foto jauh lebih lama menunggu menurut data."),
+  ];
+  // Enrich sample pets with model risk + costed target. Pure given a
+  // model; costTables may carry shelter-edited overrides per currency.
+  function computeSamplePets(model, costTables) {
+    var tables = costTables || DEFAULT_COST_TABLES;
+    return SAMPLE_PETS.map(function (sp) {
+      var shelter = SAMPLE_SHELTERS.filter(function (s) {
+        return s.id === sp.shelterId;
+      })[0];
+      var table = tables[shelter.currency] ||
+        DEFAULT_COST_TABLES[shelter.currency];
+      var risk = predictRisk(sp.pet, model);
+      var need = estimateNeedTable(sp.pet, risk, table, model);
+      var seedRaised = Math.round(need.totalMinor * sp.seedRaisedPct / 100);
+      return { id: sp.id, shelterId: sp.shelterId, sample: true,
+        name: sp.pet.name, pet: sp.pet, story: sp.story,
+        color: sp.color, daysWaiting: sp.daysWaiting,
+        currency: shelter.currency, risk: risk, need: need,
+        targetMinor: need.totalMinor, seedRaisedMinor: seedRaised,
+        raisedMinor: seedRaised };
+    });
+  }
+
+  // Share-to-sponsor links: ?pet=<id>&ref=<source>. Ref is sanitised;
+  // engagement is tracked separately and never counted as funds.
+  function sanitizeRef(ref) {
+    ref = String(ref || "").toLowerCase().replace(/[^a-z0-9-]/g, "")
+      .slice(0, 32);
+    return ref || "direct";
+  }
+  function buildShareLink(base, petId, ref) {
+    var cleanBase = String(base || "").split("#")[0].split("?")[0];
+    return cleanBase + "?pet=" + encodeURIComponent(petId) +
+      "&ref=" + encodeURIComponent(sanitizeRef(ref)) +
+      "#/pet/" + encodeURIComponent(petId);
+  }
+  function parseShareParams(search, hash) {
+    function get(src, key) {
+      var m = new RegExp("[?&]" + key + "=([^&]+)").exec(src || "");
+      return m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : null;
+    }
+    var pet = get(search, "pet") || get(hash, "pet");
+    if (!pet && hash) {
+      var hm = /^#\/pet\/([A-Za-z0-9-]+)/.exec(hash);
+      if (hm) pet = hm[1];
+    }
+    return { pet: pet || null,
+             ref: sanitizeRef(get(search, "ref") || get(hash, "ref")) };
+  }
+
+  // Anti-abuse, client-side and honest about its limits: rate limits,
+  // repeat-click detection, donation caps. Production needs server
+  // enforcement (see ARCHITECTURE.md).
+  function createRateLimiter(limit, windowMs) {
+    var hits = [];
+    return {
+      check: function (now) {
+        hits = hits.filter(function (t) { return now - t < windowMs; });
+        if (hits.length >= limit) {
+          return { ok: false, count: hits.length,
+                   retryMs: windowMs - (now - hits[0]) };
+        }
+        hits.push(now);
+        return { ok: true, count: hits.length };
+      },
+      count: function (now) {
+        return hits.filter(function (t) {
+          return now - t < windowMs;
+        }).length;
+      },
+    };
+  }
+  var MAX_SIM_DONATION_MINOR = { MYR: 1000000, IDR: 10000000,
+                                 SGD: 100000, USD: 100000 };
+  // Validate + record a SIMULATED donation against a pet's remaining
+  // target. Returns {ok, donation} or {ok:false, error, flags}.
+  // Rapid repeat donations are flagged for the admin view and blocked
+  // past the rate limit; amounts can never exceed the unfunded gap.
+  function simulateDonation(state, pet, amountMinor, now, source) {
+    var flags = [];
+    var remaining = Math.max(0, pet.targetMinor - pet.raisedMinor);
+    if (!isFinite(amountMinor) || amountMinor <= 0) {
+      return { ok: false, error: "amount", flags: flags };
+    }
+    if (amountMinor > remaining) {
+      return { ok: false, error: "exceeds", flags: flags,
+               remainingMinor: remaining };
+    }
+    if (amountMinor > (MAX_SIM_DONATION_MINOR[pet.currency] || 100000)) {
+      return { ok: false, error: "cap", flags: flags };
+    }
+    var recent = (state.donations || []).filter(function (d) {
+      return now - d.at < 60000;
+    });
+    if (recent.length >= 3) flags.push("rapid-repeat");
+    if (recent.length >= 5) {
+      return { ok: false, error: "rate", flags: flags };
+    }
+    var donation = { id: makeId(), petId: pet.id,
+      shelterId: pet.shelterId, amountMinor: Math.floor(amountMinor),
+      currency: pet.currency, at: now, source: sanitizeRef(source),
+      simulation: true, flags: flags };
+    return { ok: true, donation: donation, flags: flags };
+  }
+
+  // Storage v2 with migration from the v1 queue-only format. Corrupt
+  // or unknown data returns null (caller falls back to defaults).
+  function defaultPlatformState() {
+    return { v: 2, queue: [], budget: "150", donations: [],
+             visits: {}, conversions: {}, shelterCosts: {},
+             admin: { decisions: {}, hiddenPets: [] }, flags: [] };
+  }
+  function migrateState(data) {
+    if (!data || typeof data !== "object") return null;
+    if (data.v === 2) {
+      var s = defaultPlatformState();
+      if (Array.isArray(data.queue)) s.queue = data.queue.slice(0, 100);
+      if (typeof data.budget === "string") s.budget = data.budget;
+      if (Array.isArray(data.donations)) {
+        s.donations = data.donations.slice(-200);
+      }
+      if (data.visits && typeof data.visits === "object") {
+        s.visits = data.visits;
+      }
+      if (data.conversions && typeof data.conversions === "object") {
+        s.conversions = data.conversions;
+      }
+      if (data.shelterCosts && typeof data.shelterCosts === "object") {
+        s.shelterCosts = data.shelterCosts;
+      }
+      if (data.admin && typeof data.admin === "object") s.admin = data.admin;
+      if (Array.isArray(data.flags)) s.flags = data.flags.slice(-100);
+      return s;
+    }
+    if (data.v === 1 && Array.isArray(data.queue)) {
+      var m = defaultPlatformState();
+      m.queue = data.queue.slice(0, 100);
+      if (typeof data.budget === "string") m.budget = data.budget;
+      return m;
+    }
+    return null;
+  }
+
   var STRINGS = {
     en: {
       skip: "Skip to step 1",
@@ -511,6 +895,115 @@
       modelNoteReal: " (held-out test, real starter data).",
       modelNoteSynthetic: " (synthetic pipeline check only).",
       dataWarnSynthetic: "⚠️ This build's model was trained on clearly-labelled synthetic data because no real starter dataset was attached. Metrics below validate the pipeline, not real-world performance.",
+      simBanner: "Simulation — no real money moves. Sample shelters and pets; donations are recorded only on this device.",
+      navLabel: "Platform", navHome: "Home", navExplore: "Explore pets",
+      navAnalysis: "AI analysis", navShelter: "Shelter",
+      navDonor: "My giving", navImpact: "Impact", navAdmin: "Admin",
+      tagline: "Fund the Wait, Not Just the Wish.",
+      heroLead: "Some pets wait months for a home. Sponsor-a-Stay uses a real model to estimate whose wait will be longest, prices that wait honestly, and turns it into sponsor packages anyone can fund.",
+      heroCtaExplore: "Meet the pets waiting longest",
+      heroCtaAnalysis: "Analyse a pet with AI",
+      statWait: "of starter listings still waited after ~1 month",
+      statListings: "real listings the model learned from",
+      statAuc: "grouped-by-rescuer CV AUC (honest, not inflated)",
+      statCost: "demo running cost on free static hosting",
+      howTitle: "How it works",
+      how1: "AI estimates the wait. A logistic + LightGBM ensemble scores long-stay risk from listing facts a shelter can enter in a minute.",
+      how2: "The wait gets a price. A transparent shelter cost table turns expected days into food, medicine, vaccine and sterilisation line items.",
+      how3: "Donors fund the wait. Packages and budget allocation send money to the highest-risk pets first, exact to the sen.",
+      topTitle: "Waiting longest right now (sample)",
+      topNote: "Ranked by model risk — the ordering our simulation found near-optimal for reaching pets that truly wait long.",
+      viewAll: "View all pets",
+      exploreTitle: "Explore pets",
+      exploreLead: "Sample pets from sample shelters. Risk is computed live by the model from each pet's attributes; targets come from the shelter cost table.",
+      searchLabel: "Search by name or shelter",
+      sortLabel: "Sort by", sortRisk: "Highest risk (default)",
+      sortPriority: "AI Rescue Priority", sortWaiting: "Waiting longest",
+      sortGap: "Biggest funding gap",
+      filterType: "Type", filterAll: "All",
+      priorityExplain: "AI Rescue Priority = 80% model risk + 10% urgency (days already waiting, capped at 90) + 10% funding gap. In simulation on real data, risk-only ordering reached long-waiting pets slightly better, so risk stays the default; Priority is an opt-in fairness mode and its three components are always shown.",
+      riskLabel: "Long-stay risk", waitingDays: function (d) { return "waiting " + d + " days"; },
+      fundedOf: function (a, b, pct) { return a + " of " + b + " (" + pct + "%)"; },
+      sampleTag: "sample", verifiedTag: "verified shelter (sample)",
+      unverifiedTag: "verification pending (sample)",
+      sponsorBtn: "Sponsor", profileBtn: "Profile", shareBtn: "Share",
+      backExplore: "← Back to explore",
+      storyTitle: "Their story", needTitle: "What the wait costs",
+      catFood: "Food", catMedicine: "Medicine", catVaccine: "Vaccination",
+      catDeworm: "Deworming", catSterilize: "Sterilisation",
+      catOther: "Other care & kennel",
+      targetLabel: "Funding target", raisedLabel: "Raised (simulated)",
+      remainingLabel: "Still needed",
+      priorityTitle: "AI Rescue Priority components",
+      compRisk: "Model risk", compUrgency: "Urgency",
+      compGap: "Funding gap", compScore: "Priority score",
+      packagesTitle: "Sponsor packages",
+      checkoutTitle: "Sponsor checkout (simulation)",
+      checkoutLead: "This is a simulated checkout. No payment is taken, no card is asked for, and nothing leaves this device. In production this step hands off to the shelter's payment provider.",
+      amountLabel: "Donation amount", customAmount: "Custom amount",
+      paySimBtn: "Pay (simulation)",
+      checkoutFor: function (name) { return "Sponsoring " + name; },
+      receiptTitle: "Simulated receipt",
+      receiptBody: function (amt, name) { return "You simulated " + amt + " for " + name + ". No real money moved. The simulated donation is recorded in My giving on this device."; },
+      errAmount: "Enter an amount above zero.",
+      errExceeds: function (rem) { return "That is more than the remaining target (" + rem + "). Donations are capped at the costed need."; },
+      errCap: "That amount is above the simulation cap for one donation.",
+      errRate: "Too many simulated donations in a minute — paused by anti-abuse rate limiting. Wait a moment and try again.",
+      flagRapid: "Flagged: rapid repeat donations (visible in Admin).",
+      campaignTitle: "Campaign & sharing",
+      campaignLead: "Share-to-Sponsor: every share link carries the pet and a source tag, so a shelter can see which shares turn into sponsorships. Visits and clicks are engagement, never counted as funds.",
+      shareLinkLabel: "Share link for this pet",
+      copyBtn: "Copy link", copiedMsg: "Link copied.",
+      waBtn: "Share on WhatsApp",
+      waText: function (name, risk) { return name + " may wait a long time for a home (AI long-stay risk " + risk + "%). Sponsor the wait: "; },
+      funnelTitle: "This device's funnel (simulation)",
+      funnelVisits: "Campaign visits", funnelCheckouts: "Simulated donations",
+      funnelNote: "Counted locally on this device only. Engagement is not money: only recorded simulated donations change a pet's progress.",
+      shelterTitle: "Shelter dashboard (simulation)",
+      shelterLead: "A shelter sees its pets, simulated funds raised, how funds are used by category, and edits its own cost table in its own currency.",
+      shelterPick: "Shelter", shelterPets: "Pets",
+      shelterRaised: "Raised (simulated, incl. sample seed)",
+      usageTitle: "Fund usage by category (simulated)",
+      usageNote: "Simulated raised funds allocated across the same cost categories as the targets.",
+      costTableTitle: "Shelter cost table",
+      costTableLead: "Prices in the shelter's own currency, set by the shelter — not a symbol swap. Editing recalculates every target for this shelter.",
+      currencyLabel: "Currency",
+      costDailyFoodCat: "Food per day (cat)", costDailyFoodDog: "Food per day (dog)",
+      costDailyOtherCat: "Other care per day (cat)", costDailyOtherDog: "Other care per day (dog)",
+      costVaccine: "Vaccination (one-off)", costDeworm: "Deworming (one-off)",
+      costSterilCat: "Sterilisation (cat)", costSterilDog: "Sterilisation (dog)",
+      costMedMinor: "Medicine per day (minor)", costMedSerious: "Medicine per day (serious)",
+      saveCostsBtn: "Save cost table", costsSaved: "Cost table saved on this device; targets recalculated.",
+      costsResetBtn: "Reset to defaults",
+      donorTitle: "My giving (simulation)",
+      donorLead: "Your simulated donations on this device. Nothing here is a real transaction.",
+      donorEmpty: "No simulated donations yet. Explore the pets and sponsor a wait.",
+      donorTotal: "Total simulated giving",
+      donorPets: "Pets you sponsored", donorHistory: "History",
+      impactDays: function (d) { return "about " + d + " days of care covered (simulated)"; },
+      impactTitle: "Impact & transparency",
+      impactLead: "What the model can and cannot do, what running this costs, and how abuse is resisted — stated plainly.",
+      impactModelTitle: "The model, honestly",
+      impactCostTitle: "Cost per 1,000 users",
+      impactCostBody: "This demo: static files on free hosting, inference in the browser — RM 0 per 1,000 users, and RM 0 is only claimed for this demo. A production platform is not RM 0: budget roughly RM 25–150/month for hosting, database and domain at small scale (about RM 25–150 per 1,000 monthly users), plus payment-provider fees of roughly 1–3% per donation, paid either from donations with donor consent, a transparent platform fee, or a CSR sponsor. See ARCHITECTURE.md in the repository.",
+      impactAbuseTitle: "Anti-abuse",
+      impactAbuseBody: "Donations are capped at the costed remaining need, rapid repeat donations are rate-limited and flagged, share sources are tracked separately from money, and engagement is never displayed as funds. Client-side checks are a demo layer; production enforcement is server-side (ARCHITECTURE.md).",
+      impactLimitsTitle: "Limitations",
+      impactLimitsBody: "Historical starter listings, not live shelter data. Weakest for very young pets (AUC about 0.63–0.64 under 6 months) and listings without photos. Photo content, sentiment and Pawpularity are not used. Cost tables are planning assumptions until a partner shelter replaces them. No fundraising lift is claimed until tested with a real shelter.",
+      adminTitle: "Admin dashboard (simulation)",
+      adminLead: "Shelter verification queue, suspicious-activity flags and moderation — all simulated and stored only on this device.",
+      adminVerifyTitle: "Shelter verification queue",
+      adminApprove: "Approve", adminReject: "Reject",
+      adminApproved: "approved (simulated)", adminRejected: "rejected (simulated)",
+      adminPending: "pending review (sample)",
+      adminFlagsTitle: "Suspicious activity flags",
+      adminNoFlags: "No flags recorded on this device yet.",
+      adminModerationTitle: "Moderation",
+      adminHide: "Hide pet", adminShow: "Show pet", adminHidden: "hidden",
+      analysisTitle: "AI risk & funding analysis",
+      analysisLead: "The original 3-step tool, unchanged: enter any pet, see its risk and costed wait, then split a budget across the queue.",
+      rankModeLabel: "Queue ranking",
+      footerNote: "Sponsor-a-Stay — Fund the Wait, Not Just the Wish. Demo simulation; no real money moves.",
     },
     id: {
       skip: "Lompat ke langkah 1",
@@ -684,6 +1177,115 @@
       modelNoteReal: " (data uji terpisah, data starter asli).",
       modelNoteSynthetic: " (hanya cek pipeline data sintetis).",
       dataWarnSynthetic: "⚠️ Model versi ini dilatih dengan data sintetis berlabel jelas karena dataset asli tidak terpasang. Metrik di bawah membuktikan pipeline-nya jalan, bukan performa nyata.",
+      simBanner: "Simulasi — tidak ada uang nyata yang bergerak. Shelter dan hewan contoh; donasi hanya tercatat di perangkat ini.",
+      navLabel: "Platform", navHome: "Beranda", navExplore: "Jelajahi hewan",
+      navAnalysis: "Analisis AI", navShelter: "Shelter",
+      navDonor: "Donasiku", navImpact: "Dampak", navAdmin: "Admin",
+      tagline: "Fund the Wait, Not Just the Wish.",
+      heroLead: "Ada hewan yang menunggu berbulan-bulan untuk dapat rumah. Sponsor-a-Stay memakai model nyata untuk memperkirakan siapa yang paling lama menunggu, menghitung biayanya dengan jujur, lalu mengubahnya jadi paket sponsor yang bisa didanai siapa pun.",
+      heroCtaExplore: "Lihat hewan yang paling lama menunggu",
+      heroCtaAnalysis: "Analisis hewan dengan AI",
+      statWait: "listing starter masih menunggu setelah ~1 bulan",
+      statListings: "listing asli tempat model belajar",
+      statAuc: "AUC CV berkelompok per rescuer (jujur, tidak digelembungkan)",
+      statCost: "biaya menjalankan demo di hosting statis gratis",
+      howTitle: "Cara kerjanya",
+      how1: "AI memperkirakan masa tunggu. Ensemble logistik + LightGBM menilai risiko lama menunggu dari data listing yang bisa diisi shelter dalam semenit.",
+      how2: "Masa tunggu diberi harga. Tabel biaya shelter yang transparan mengubah perkiraan hari jadi rincian makanan, obat, vaksin, dan sterilisasi.",
+      how3: "Donatur mendanai masa tunggu. Paket dan alokasi budget mengirim dana ke hewan berisiko tertinggi dulu, pas sampai sen.",
+      topTitle: "Paling lama menunggu saat ini (contoh)",
+      topNote: "Diurutkan menurut risiko model — urutan yang dalam simulasi kami terbukti nyaris optimal untuk menjangkau hewan yang benar-benar lama menunggu.",
+      viewAll: "Lihat semua hewan",
+      exploreTitle: "Jelajahi hewan",
+      exploreLead: "Hewan contoh dari shelter contoh. Risiko dihitung langsung oleh model dari atribut tiap hewan; target berasal dari tabel biaya shelter.",
+      searchLabel: "Cari nama atau shelter",
+      sortLabel: "Urutkan", sortRisk: "Risiko tertinggi (default)",
+      sortPriority: "AI Rescue Priority", sortWaiting: "Paling lama menunggu",
+      sortGap: "Kesenjangan dana terbesar",
+      filterType: "Jenis", filterAll: "Semua",
+      priorityExplain: "AI Rescue Priority = 80% risiko model + 10% urgensi (hari sudah menunggu, dibatasi 90) + 10% kesenjangan dana. Dalam simulasi pada data asli, urutan risiko-saja sedikit lebih baik menjangkau hewan yang lama menunggu, jadi risiko tetap default; Priority adalah mode keadilan pilihan, dan tiga komponennya selalu ditampilkan.",
+      riskLabel: "Risiko lama menunggu", waitingDays: function (d) { return "menunggu " + d + " hari"; },
+      fundedOf: function (a, b, pct) { return a + " dari " + b + " (" + pct + "%)"; },
+      sampleTag: "contoh", verifiedTag: "shelter terverifikasi (contoh)",
+      unverifiedTag: "verifikasi tertunda (contoh)",
+      sponsorBtn: "Sponsori", profileBtn: "Profil", shareBtn: "Bagikan",
+      backExplore: "← Kembali ke jelajahi",
+      storyTitle: "Cerita mereka", needTitle: "Biaya selama menunggu",
+      catFood: "Makanan", catMedicine: "Obat", catVaccine: "Vaksinasi",
+      catDeworm: "Obat cacing", catSterilize: "Sterilisasi",
+      catOther: "Perawatan lain & kandang",
+      targetLabel: "Target dana", raisedLabel: "Terkumpul (simulasi)",
+      remainingLabel: "Masih dibutuhkan",
+      priorityTitle: "Komponen AI Rescue Priority",
+      compRisk: "Risiko model", compUrgency: "Urgensi",
+      compGap: "Kesenjangan dana", compScore: "Skor prioritas",
+      packagesTitle: "Paket sponsor",
+      checkoutTitle: "Checkout sponsor (simulasi)",
+      checkoutLead: "Ini checkout simulasi. Tidak ada pembayaran yang diambil, tidak ada kartu yang diminta, dan tidak ada yang keluar dari perangkat ini. Di produksi, langkah ini diteruskan ke penyedia pembayaran shelter.",
+      amountLabel: "Jumlah donasi", customAmount: "Jumlah bebas",
+      paySimBtn: "Bayar (simulasi)",
+      checkoutFor: function (name) { return "Mensponsori " + name; },
+      receiptTitle: "Struk simulasi",
+      receiptBody: function (amt, name) { return "Kamu mensimulasikan " + amt + " untuk " + name + ". Tidak ada uang nyata yang bergerak. Donasi simulasi tercatat di Donasiku pada perangkat ini."; },
+      errAmount: "Masukkan jumlah di atas nol.",
+      errExceeds: function (rem) { return "Jumlah itu melebihi sisa target (" + rem + "). Donasi dibatasi sebesar kebutuhan yang terhitung."; },
+      errCap: "Jumlah itu di atas batas simulasi untuk satu donasi.",
+      errRate: "Terlalu banyak donasi simulasi dalam semenit — dijeda oleh rate limit anti-abuse. Tunggu sebentar lalu coba lagi.",
+      flagRapid: "Ditandai: donasi beruntun cepat (terlihat di Admin).",
+      campaignTitle: "Kampanye & berbagi",
+      campaignLead: "Share-to-Sponsor: setiap tautan berbagi membawa hewan dan label sumber, jadi shelter bisa melihat bagikan mana yang berubah jadi sponsor. Kunjungan dan klik adalah engagement, tidak pernah dihitung sebagai dana.",
+      shareLinkLabel: "Tautan berbagi untuk hewan ini",
+      copyBtn: "Salin tautan", copiedMsg: "Tautan disalin.",
+      waBtn: "Bagikan via WhatsApp",
+      waText: function (name, risk) { return name + " mungkin lama menunggu rumah (risiko AI lama menunggu " + risk + "%). Danai masa tunggunya: "; },
+      funnelTitle: "Corong perangkat ini (simulasi)",
+      funnelVisits: "Kunjungan kampanye", funnelCheckouts: "Donasi simulasi",
+      funnelNote: "Dihitung lokal di perangkat ini saja. Engagement bukan uang: hanya donasi simulasi tercatat yang mengubah progress hewan.",
+      shelterTitle: "Dashboard shelter (simulasi)",
+      shelterLead: "Shelter melihat hewannya, dana simulasi terkumpul, penggunaan dana per kategori, dan mengedit tabel biayanya sendiri dalam mata uangnya sendiri.",
+      shelterPick: "Shelter", shelterPets: "Hewan",
+      shelterRaised: "Terkumpul (simulasi, termasuk seed contoh)",
+      usageTitle: "Penggunaan dana per kategori (simulasi)",
+      usageNote: "Dana simulasi terkumpul dialokasikan ke kategori biaya yang sama dengan targetnya.",
+      costTableTitle: "Tabel biaya shelter",
+      costTableLead: "Harga dalam mata uang shelter sendiri, diatur shelter — bukan sekadar ganti simbol. Mengedit akan menghitung ulang semua target shelter ini.",
+      currencyLabel: "Mata uang",
+      costDailyFoodCat: "Makanan per hari (kucing)", costDailyFoodDog: "Makanan per hari (anjing)",
+      costDailyOtherCat: "Perawatan lain per hari (kucing)", costDailyOtherDog: "Perawatan lain per hari (anjing)",
+      costVaccine: "Vaksinasi (sekali bayar)", costDeworm: "Obat cacing (sekali bayar)",
+      costSterilCat: "Sterilisasi (kucing)", costSterilDog: "Sterilisasi (anjing)",
+      costMedMinor: "Obat per hari (ringan)", costMedSerious: "Obat per hari (serius)",
+      saveCostsBtn: "Simpan tabel biaya", costsSaved: "Tabel biaya tersimpan di perangkat ini; target dihitung ulang.",
+      costsResetBtn: "Atur ulang ke default",
+      donorTitle: "Donasiku (simulasi)",
+      donorLead: "Donasi simulasimu di perangkat ini. Tidak ada transaksi nyata di sini.",
+      donorEmpty: "Belum ada donasi simulasi. Jelajahi hewannya dan sponsori masa tunggunya.",
+      donorTotal: "Total donasi simulasi",
+      donorPets: "Hewan yang kamu sponsori", donorHistory: "Riwayat",
+      impactDays: function (d) { return "sekitar " + d + " hari perawatan tertutup (simulasi)"; },
+      impactTitle: "Dampak & transparansi",
+      impactLead: "Apa yang bisa dan tidak bisa dilakukan model, berapa biaya menjalankannya, dan bagaimana penyalahgunaan dilawan — dinyatakan apa adanya.",
+      impactModelTitle: "Modelnya, dengan jujur",
+      impactCostTitle: "Biaya per 1.000 pengguna",
+      impactCostBody: "Demo ini: file statis di hosting gratis, inferensi di browser — RM 0 per 1.000 pengguna, dan RM 0 hanya diklaim untuk demo ini. Platform produksi bukan RM 0: anggarkan kira-kira RM 25–150/bulan untuk hosting, database, dan domain pada skala kecil (sekitar RM 25–150 per 1.000 pengguna bulanan), ditambah biaya penyedia pembayaran kira-kira 1–3% per donasi, dibayar dari donasi dengan persetujuan donatur, biaya platform yang transparan, atau sponsor CSR. Lihat ARCHITECTURE.md di repositori.",
+      impactAbuseTitle: "Anti-abuse",
+      impactAbuseBody: "Donasi dibatasi sebesar sisa kebutuhan terhitung, donasi beruntun cepat di-rate-limit dan ditandai, sumber berbagi dilacak terpisah dari uang, dan engagement tidak pernah ditampilkan sebagai dana. Pemeriksaan di browser adalah lapisan demo; penegakan produksi ada di server (ARCHITECTURE.md).",
+      impactLimitsTitle: "Keterbatasan",
+      impactLimitsBody: "Listing starter historis, bukan data shelter live. Paling lemah untuk hewan sangat muda (AUC sekitar 0,63–0,64 di bawah 6 bulan) dan listing tanpa foto. Konten foto, sentimen, dan Pawpularity belum dipakai. Tabel biaya adalah asumsi perencanaan sampai shelter mitra menggantinya. Tidak ada klaim kenaikan dana sampai diuji dengan shelter nyata.",
+      adminTitle: "Dashboard admin (simulasi)",
+      adminLead: "Antrean verifikasi shelter, tanda aktivitas mencurigakan, dan moderasi — semua simulasi dan hanya tersimpan di perangkat ini.",
+      adminVerifyTitle: "Antrean verifikasi shelter",
+      adminApprove: "Setujui", adminReject: "Tolak",
+      adminApproved: "disetujui (simulasi)", adminRejected: "ditolak (simulasi)",
+      adminPending: "menunggu tinjauan (contoh)",
+      adminFlagsTitle: "Tanda aktivitas mencurigakan",
+      adminNoFlags: "Belum ada tanda tercatat di perangkat ini.",
+      adminModerationTitle: "Moderasi",
+      adminHide: "Sembunyikan hewan", adminShow: "Tampilkan hewan", adminHidden: "disembunyikan",
+      analysisTitle: "Analisis risiko & pendanaan AI",
+      analysisLead: "Alat 3 langkah aslinya, tidak berubah: isi hewan apa pun, lihat risiko dan biaya tunggunya, lalu bagi budget ke antrean.",
+      rankModeLabel: "Urutan antrean",
+      footerNote: "Sponsor-a-Stay — Fund the Wait, Not Just the Wish. Demo simulasi; tidak ada uang nyata yang bergerak.",
     },
   };
 
@@ -696,6 +1298,19 @@
     formatRM: formatRM, formatDecimal: formatDecimal,
     formatInt: formatInt, formatTrim: formatTrim, validatePet: validatePet,
     expectedDays: expectedDays, roundHalfUp: roundHalfUp,
+    CURRENCIES: CURRENCIES, DEFAULT_COST_TABLES: DEFAULT_COST_TABLES,
+    formatMoney: formatMoney, parseMoneyMinor: parseMoneyMinor,
+    estimateNeedTable: estimateNeedTable,
+    priorityScore: priorityScore, rankPets: rankPets,
+    allocateBudgetMode: allocateBudgetMode,
+    SAMPLE_SHELTERS: SAMPLE_SHELTERS, SAMPLE_PETS: SAMPLE_PETS,
+    computeSamplePets: computeSamplePets,
+    sanitizeRef: sanitizeRef, buildShareLink: buildShareLink,
+    parseShareParams: parseShareParams,
+    createRateLimiter: createRateLimiter,
+    simulateDonation: simulateDonation,
+    defaultPlatformState: defaultPlatformState,
+    migrateState: migrateState,
     STRINGS: STRINGS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.SponsorApp = api;
@@ -718,16 +1333,20 @@
   function pct0(x) { return String(Math.round(x * 100)); }
 
   var queue = [], current = null, chosenPkg = "days30";
-  var STORE_KEY = "sponsor-a-stay-v1";
+  var platformState = defaultPlatformState();
+  var STORE_KEY = "sponsor-a-stay-v2";
+  var STORE_KEY_V1 = "sponsor-a-stay-v1";
   function saveState() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({
-        v: 1,
-        budget: $("budget-num").value,
-        queue: queue.map(function (a) {
-          return { id: a.id, sample: a.sample, pet: a.pet };
-        }),
-      }));
+      var state = (typeof platformState !== "undefined" && platformState)
+        ? platformState : defaultPlatformState();
+      state.v = 2;
+      state.budget = $("budget-num").value;
+      state.queue = queue.map(function (a) {
+        return { id: a.id, sample: a.sample, pet: a.pet,
+                 daysWaiting: a.daysWaiting || 0 };
+      });
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
     } catch (e) { /* storage unavailable (e.g. some file:// setups) */ }
   }
   function cleanPet(raw) {
@@ -766,12 +1385,16 @@
   // Returns true if a saved state existed (even an empty queue, which
   // the user chose by clearing it); false on first visit / bad data.
   function restoreState() {
-    var raw;
-    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return false; }
+    var raw = null, data = null;
+    try {
+      raw = localStorage.getItem(STORE_KEY) ||
+        localStorage.getItem(STORE_KEY_V1);
+    } catch (e) { return false; }
     if (!raw) return false;
-    var data;
     try { data = JSON.parse(raw); } catch (e) { return false; }
-    if (!data || data.v !== 1 || !Array.isArray(data.queue)) return false;
+    data = migrateState(data);
+    if (!data) return false;
+    platformState = data;
     var seen = {};
     data.queue.slice(0, 100).forEach(function (item) {
       if (!item || typeof item !== "object") return;
@@ -781,6 +1404,9 @@
       if (typeof item.id === "string" &&
           /^[A-Za-z0-9-]{1,80}$/.test(item.id) && !seen[item.id]) {
         a.id = item.id;
+      }
+      if (typeof item.daysWaiting === "number") {
+        a.daysWaiting = Math.max(0, Math.min(3650, item.daysWaiting));
       }
       seen[a.id] = true;
       queue.push(a);
@@ -934,17 +1560,17 @@
       $("queue").innerHTML = "<p>" + s.queueEmpty + "</p>";
       return;
     }
-    var alloc = allocateBudget(queue, budgetSen);
+    var rankMode = ($("rank-mode") || {}).value || "risk";
+    var alloc = allocateBudgetMode(queue, budgetSen, rankMode);
     var byId = {};
     alloc.plan.forEach(function (p) { byId[p.id] = p; });
-    var ordered = queue.slice().sort(function (a, b) {
-      return b.risk - a.risk;
-    });
+    var ordered = rankPets(queue, rankMode);
     $("queue").innerHTML = "<ul class='queue'>" + ordered.map(function (a) {
       var got = byId[a.id];
       return "<li><div class='row'><span><b>" + esc(displayName(a)) + "</b> " +
         (a.sample ? "<span class='sample-tag'>" + s.sample + "</span>" : "") +
         "<br>" + s.needLine(pct1(a.risk), formatRM(a.need.totalSen, lang)) +
+        (rankMode === "priority" ? "<br>" + priorityLine(a) : "") +
         (got ? "<br>" + s.allocated(formatRM(got.sen, lang),
                                      formatDecimal(got.coversPct, lang, 1),
                                      got.daysCovered) : "") +
@@ -1063,6 +1689,9 @@
     if (current) renderResult();
     renderQueue();
     renderMethod();
+    var fn = $("footer-note");
+    if (fn) fn.textContent = t().footerNote;
+    if (typeof renderPlatform === "function") renderPlatform();
   }
 
   function readRaw() {
@@ -1167,6 +1796,649 @@
     lang = "id"; applyLanguage();
   });
 
+  // -------------------------------------- platform views (simulation) --
+  var checkoutPetId = null, checkoutAmountMinor = null;
+  var exploreState = { q: "", type: "all", sort: "risk" };
+  var shelterPickId = SAMPLE_SHELTERS[0].id;
+  var shareSource = "direct";
+  var clickLimiter = createRateLimiter(30, 10000);
+
+  function costTables() {
+    var tables = {};
+    Object.keys(DEFAULT_COST_TABLES).forEach(function (cur) {
+      tables[cur] = (platformState.shelterCosts &&
+        platformState.shelterCosts[cur]) || DEFAULT_COST_TABLES[cur];
+    });
+    return tables;
+  }
+  function platformPets() {
+    var pets = computeSamplePets(model, costTables());
+    var donated = {};
+    platformState.donations.forEach(function (d) {
+      donated[d.petId] = (donated[d.petId] || 0) + d.amountMinor;
+    });
+    pets.forEach(function (p) {
+      p.raisedMinor = Math.min(p.targetMinor,
+        p.seedRaisedMinor + (donated[p.id] || 0));
+    });
+    return pets;
+  }
+  function shelterById(id) {
+    return SAMPLE_SHELTERS.filter(function (s) { return s.id === id; })[0];
+  }
+  function simBanner() {
+    return "<p class='sim-banner' role='note'>⚠ " + esc(t().simBanner) +
+      "</p>";
+  }
+  // Inline SVG pet illustration (no photos: competition photos may not
+  // be redistributed). Consistent style, colour varies per pet.
+  function petSvg(p, big) {
+    var c = p.color || "#c97b3f";
+    var ears = p.pet.type === "cat"
+      ? "<path d='M38 34 L46 14 L58 30 Z' fill='" + c + "'/>" +
+        "<path d='M82 34 L74 14 L62 30 Z' fill='" + c + "'/>"
+      : "<ellipse cx='34' cy='46' rx='10' ry='20' fill='" + c + "'/>" +
+        "<ellipse cx='86' cy='46' rx='10' ry='20' fill='" + c + "'/>";
+    return "<svg class='pet-art" + (big ? " big" : "") +
+      "' viewBox='0 0 120 110' role='img' aria-label='" +
+      esc(p.name + " (" + t().sampleTag + ")") + "'>" +
+      "<rect width='120' height='110' rx='14' fill='var(--soft)'/>" +
+      ears +
+      "<circle cx='60' cy='56' r='30' fill='" + c + "'/>" +
+      "<ellipse cx='60' cy='68' rx='14' ry='10' fill='#fff4e6'/>" +
+      "<circle cx='49' cy='52' r='3.4' fill='#2b2118'/>" +
+      "<circle cx='71' cy='52' r='3.4' fill='#2b2118'/>" +
+      "<ellipse cx='60' cy='64' rx='4' ry='3' fill='#2b2118'/>" +
+      "<path d='M52 74 Q60 80 68 74' stroke='#2b2118' fill='none' " +
+      "stroke-width='2.4' stroke-linecap='round'/></svg>";
+  }
+  function progressBar(p) {
+    var pct = p.targetMinor > 0
+      ? Math.min(100, Math.round(100 * p.raisedMinor / p.targetMinor)) : 0;
+    return "<div class='bar fund' role='meter' aria-valuemin='0' " +
+      "aria-valuemax='100' aria-valuenow='" + pct + "' aria-label='" +
+      esc(t().fundedOf(formatMoney(p.raisedMinor, p.currency, lang),
+        formatMoney(p.targetMinor, p.currency, lang), pct)) +
+      "'><i style='width:" + pct + "%'></i></div>" +
+      "<p class='hint'>" + esc(t().fundedOf(
+        formatMoney(p.raisedMinor, p.currency, lang),
+        formatMoney(p.targetMinor, p.currency, lang), pct)) + "</p>";
+  }
+  function priorityLine(p) {
+    var pr = priorityScore(p);
+    return "<p class='hint'>" + esc(t().compRisk) + " " +
+      pct0(pr.risk) + "% · " + esc(t().compUrgency) + " " +
+      pct0(pr.urgency) + "% · " + esc(t().compGap) + " " +
+      pct0(pr.gap) + "% · <b>" + esc(t().compScore) + " " +
+      formatDecimal(pr.score, lang, 2) + "</b></p>";
+  }
+  function petCard(p) {
+    var sh = shelterById(p.shelterId);
+    return "<article class='pet-card'>" + petSvg(p) +
+      "<h3>" + esc(p.name) + " <span class='sample-tag'>" +
+      esc(t().sampleTag) + "</span></h3>" +
+      "<p class='hint'>" + esc(sh.name) + " · " + esc(sh.city) + "</p>" +
+      "<p><b>" + esc(t().riskLabel) + ": " + pct1(p.risk) + "%</b> · " +
+      esc(t().waitingDays(p.daysWaiting)) + "</p>" +
+      progressBar(p) + priorityLine(p) +
+      "<p class='card-actions'>" +
+      "<a class='btn' href='#/pet/" + p.id + "'>" + esc(t().profileBtn) +
+      "</a> <a class='btn primary-link' href='#/checkout/" + p.id +
+      "'>" + esc(t().sponsorBtn) + "</a> <a class='btn' href='#/campaign/" +
+      p.id + "'>" + esc(t().shareBtn) + "</a></p></article>";
+  }
+  function visiblePets() {
+    var hidden = (platformState.admin &&
+      platformState.admin.hiddenPets) || [];
+    return platformPets().filter(function (p) {
+      return hidden.indexOf(p.id) < 0;
+    });
+  }
+
+  function renderHome(el) {
+    var top = rankPets(visiblePets(), "risk").slice(0, 3);
+    el.innerHTML = simBanner() +
+      "<div class='hero'><p class='tagline'>" + esc(t().tagline) + "</p>" +
+      "<p class='lead'>" + esc(t().heroLead) + "</p>" +
+      "<p><a class='btn primary-link big' href='#/explore'>" +
+      esc(t().heroCtaExplore) + "</a> <a class='btn big' " +
+      "href='#/analysis'>" + esc(t().heroCtaAnalysis) + "</a></p></div>" +
+      "<ul class='stats'>" +
+      "<li><b>49" + (lang === "id" ? "," : ".") + "7%</b><span>" +
+      esc(t().statWait) + "</span></li>" +
+      "<li><b>" + formatInt(14993, lang) + "</b><span>" +
+      esc(t().statListings) + "</span></li>" +
+      "<li><b>" + formatDecimal(0.6872, lang, 4) + "</b><span>" +
+      esc(t().statAuc) + "</span></li>" +
+      "<li><b>RM 0</b><span>" + esc(t().statCost) + "</span></li></ul>" +
+      "<section class='card'><h2>" + esc(t().howTitle) + "</h2><ol>" +
+      "<li>" + esc(t().how1) + "</li><li>" + esc(t().how2) +
+      "</li><li>" + esc(t().how3) + "</li></ol></section>" +
+      "<section><h2>" + esc(t().topTitle) + "</h2><p class='hint'>" +
+      esc(t().topNote) + "</p><div class='pet-grid'>" +
+      top.map(petCard).join("") + "</div>" +
+      "<p><a class='btn' href='#/explore'>" + esc(t().viewAll) +
+      "</a></p></section>";
+  }
+  function renderExplore(el) {
+    var pets = visiblePets().filter(function (p) {
+      if (exploreState.type !== "all" && p.pet.type !== exploreState.type) {
+        return false;
+      }
+      var hay = (p.name + " " + shelterById(p.shelterId).name)
+        .toLowerCase();
+      return hay.indexOf(exploreState.q.toLowerCase()) >= 0;
+    });
+    if (exploreState.sort === "gap") {
+      pets = pets.slice().sort(function (a, b) {
+        return priorityScore(b).gap - priorityScore(a).gap;
+      });
+    } else {
+      pets = rankPets(pets, exploreState.sort);
+    }
+    el.innerHTML = simBanner() + "<h2>" + esc(t().exploreTitle) +
+      "</h2><p class='lead'>" + esc(t().exploreLead) + "</p>" +
+      "<div class='fields'><div class='field'><label for='ex-q'>" +
+      esc(t().searchLabel) + "</label><input id='ex-q' type='search' " +
+      "value='" + esc(exploreState.q) + "'></div>" +
+      "<div class='field'><label for='ex-type'>" + esc(t().filterType) +
+      "</label><select id='ex-type'>" +
+      ["all", "cat", "dog"].map(function (v) {
+        return "<option value='" + v + "'" +
+          (exploreState.type === v ? " selected" : "") + ">" +
+          esc(v === "all" ? t().filterAll : t()[v]) + "</option>";
+      }).join("") + "</select></div>" +
+      "<div class='field'><label for='ex-sort'>" + esc(t().sortLabel) +
+      "</label><select id='ex-sort'>" +
+      [["risk", t().sortRisk], ["priority", t().sortPriority],
+       ["waiting", t().sortWaiting], ["gap", t().sortGap]]
+        .map(function (o) {
+          return "<option value='" + o[0] + "'" +
+            (exploreState.sort === o[0] ? " selected" : "") + ">" +
+            esc(o[1]) + "</option>";
+        }).join("") + "</select></div></div>" +
+      "<p class='warn'>" + esc(t().priorityExplain) + "</p>" +
+      "<div class='pet-grid'>" + pets.map(petCard).join("") + "</div>";
+    $("ex-q").addEventListener("input", function () {
+      exploreState.q = this.value;
+      var pos = this.selectionStart;
+      renderExplore(el);
+      var q = $("ex-q"); q.focus();
+      try { q.setSelectionRange(pos, pos); } catch (e) {}
+    });
+    $("ex-type").addEventListener("change", function () {
+      exploreState.type = this.value; renderExplore(el);
+    });
+    $("ex-sort").addEventListener("change", function () {
+      exploreState.sort = this.value; renderExplore(el);
+    });
+  }
+  function categoryRows(p) {
+    var labels = { food: t().catFood, medicine: t().catMedicine,
+      vaccine: t().catVaccine, deworm: t().catDeworm,
+      sterilize: t().catSterilize, other: t().catOther };
+    return Object.keys(labels).filter(function (k) {
+      return p.need.categories[k] > 0;
+    }).map(function (k) {
+      return "<tr><td>" + esc(labels[k]) + "</td><td class='num'>" +
+        formatMoney(p.need.categories[k], p.currency, lang) +
+        "</td></tr>";
+    }).join("");
+  }
+  function renderPet(el, id) {
+    var p = platformPets().filter(function (x) { return x.id === id; })[0];
+    if (!p) { renderExplore(el); return; }
+    var sh = shelterById(p.shelterId);
+    var pkgs = [7, 30].map(function (d) {
+      return { days: d, minor: p.need.dailyMinor * d };
+    });
+    el.innerHTML = simBanner() +
+      "<p><a href='#/explore'>" + esc(t().backExplore) + "</a></p>" +
+      "<div class='profile'>" + petSvg(p, true) + "<div>" +
+      "<h2>" + esc(p.name) + " <span class='sample-tag'>" +
+      esc(t().sampleTag) + "</span></h2>" +
+      "<p class='hint'>" + esc(sh.name) + " · " + esc(sh.city) + " · " +
+      esc(sh.verified ? t().verifiedTag : t().unverifiedTag) + "</p>" +
+      "<p><b>" + esc(t().riskLabel) + ": " + pct1(p.risk) + "%</b> · " +
+      esc(t().waitingDays(p.daysWaiting)) + "</p>" +
+      progressBar(p) +
+      "<p>" + esc(t().targetLabel) + ": <b>" +
+      formatMoney(p.targetMinor, p.currency, lang) + "</b> · " +
+      esc(t().raisedLabel) + ": " +
+      formatMoney(p.raisedMinor, p.currency, lang) + " · " +
+      esc(t().remainingLabel) + ": " +
+      formatMoney(Math.max(0, p.targetMinor - p.raisedMinor),
+        p.currency, lang) + "</p>" +
+      "<p class='card-actions'><a class='btn primary-link' " +
+      "href='#/checkout/" + p.id + "'>" + esc(t().sponsorBtn) +
+      "</a> <a class='btn' href='#/campaign/" + p.id + "'>" +
+      esc(t().shareBtn) + "</a></p></div></div>" +
+      "<section class='card'><h3>" + esc(t().storyTitle) + "</h3><p>" +
+      esc(p.story[lang]) + "</p><p class='hint'>" +
+      esc(sh.story[lang]) + "</p></section>" +
+      "<section class='card'><h3>" + esc(t().needTitle) + " (" +
+      p.need.days + " " + (lang === "id" ? "hari" : "days") +
+      ")</h3><table><tbody>" + categoryRows(p) +
+      "<tr><th>" + esc(t().targetLabel) + "</th><th class='num'>" +
+      formatMoney(p.targetMinor, p.currency, lang) +
+      "</th></tr></tbody></table>" +
+      "<h3>" + esc(t().priorityTitle) + "</h3>" + priorityLine(p) +
+      "<p class='hint'>" + esc(t().priorityExplain) + "</p>" +
+      "<h3>" + esc(t().packagesTitle) + "</h3><ul>" +
+      pkgs.map(function (pk) {
+        return "<li>" + (lang === "id"
+          ? "Makan & perawatan " + pk.days + " hari"
+          : pk.days + " days of food & care") + ": <b>" +
+          formatMoney(pk.minor, p.currency, lang) + "</b></li>";
+      }).join("") + "</ul></section>";
+  }
+  function renderCheckout(el, id) {
+    var p = platformPets().filter(function (x) { return x.id === id; })[0];
+    if (!p) { renderExplore(el); return; }
+    checkoutPetId = id;
+    var remaining = Math.max(0, p.targetMinor - p.raisedMinor);
+    var options = [7, 30].map(function (d) {
+      return { label: (lang === "id" ? d + " hari" : d + " days"),
+               minor: Math.min(remaining, p.need.dailyMinor * d) };
+    }).concat([{ label: t().remainingLabel, minor: remaining }]);
+    if (checkoutAmountMinor == null ||
+        checkoutAmountMinor > remaining) {
+      checkoutAmountMinor = options[0].minor;
+    }
+    el.innerHTML = simBanner() + "<h2>" + esc(t().checkoutTitle) +
+      "</h2><p class='lead'>" + esc(t().checkoutLead) + "</p>" +
+      "<section class='card'><h3>" + esc(t().checkoutFor(p.name)) +
+      "</h3>" + progressBar(p) +
+      "<fieldset><legend>" + esc(t().packagesTitle) + "</legend>" +
+      options.map(function (o, i) {
+        return "<label class='pkg'><input type='radio' name='co-pkg' " +
+          "value='" + o.minor + "'" +
+          (checkoutAmountMinor === o.minor ? " checked" : "") + "> " +
+          "<span>" + esc(o.label) + "</span><span class='amt'>" +
+          formatMoney(o.minor, p.currency, lang) + "</span></label>";
+      }).join("") + "</fieldset>" +
+      "<div class='field'><label for='co-amount'>" +
+      esc(t().customAmount) + " (" + p.currency + ")</label>" +
+      "<input id='co-amount' inputmode='decimal' value='" +
+      (CURRENCIES[p.currency].decimals
+        ? (checkoutAmountMinor / 100) : checkoutAmountMinor) +
+      "' aria-describedby='co-err'><p class='err' id='co-err' " +
+      "hidden></p></div>" +
+      "<button type='button' class='primary' id='co-pay'>" +
+      esc(t().paySimBtn) + "</button>" +
+      "<div id='co-result' aria-live='polite'></div></section>";
+    Array.prototype.forEach.call(
+      document.querySelectorAll("input[name='co-pkg']"), function (r) {
+        r.addEventListener("change", function () {
+          checkoutAmountMinor = +r.value;
+          $("co-amount").value = CURRENCIES[p.currency].decimals
+            ? (checkoutAmountMinor / 100) : checkoutAmountMinor;
+        });
+      });
+    $("co-pay").addEventListener("click", function () {
+      var err = $("co-err");
+      if (!clickLimiter.check(Date.now()).ok) {
+        err.textContent = t().errRate; err.hidden = false; return;
+      }
+      var amount = parseMoneyMinor($("co-amount").value, p.currency);
+      if (amount === null) {
+        err.textContent = t().errAmount; err.hidden = false; return;
+      }
+      var fresh = platformPets().filter(function (x) {
+        return x.id === id;
+      })[0];
+      var res = simulateDonation(platformState, fresh, amount,
+        Date.now(), shareSource);
+      if (!res.ok) {
+        err.textContent = res.error === "exceeds"
+          ? t().errExceeds(formatMoney(res.remainingMinor,
+              p.currency, lang))
+          : res.error === "cap" ? t().errCap
+          : res.error === "rate" ? t().errRate : t().errAmount;
+        err.hidden = false;
+        if (res.flags.length) {
+          platformState.flags.push({ at: Date.now(), petId: id,
+            flags: res.flags, simulation: true });
+          saveState();
+        }
+        return;
+      }
+      err.hidden = true;
+      platformState.donations.push(res.donation);
+      platformState.conversions[shareSource] =
+        (platformState.conversions[shareSource] || 0) + 1;
+      if (res.flags.length) {
+        platformState.flags.push({ at: Date.now(), petId: id,
+          flags: res.flags, simulation: true });
+      }
+      checkoutAmountMinor = null;
+      saveState();
+      $("co-result").innerHTML = "<div class='receipt'><h3>" +
+        esc(t().receiptTitle) + "</h3><p>" +
+        esc(t().receiptBody(formatMoney(amount, p.currency, lang),
+          p.name)) + "</p>" +
+        (res.flags.length ? "<p class='warn'>" + esc(t().flagRapid) +
+          "</p>" : "") +
+        "<p><a class='btn' href='#/donor'>" + esc(t().navDonor) +
+        "</a> <a class='btn' href='#/pet/" + p.id + "'>" +
+        esc(t().profileBtn) + "</a></p></div>";
+    });
+  }
+  function renderCampaign(el, id) {
+    var p = platformPets().filter(function (x) { return x.id === id; })[0];
+    if (!p) { renderExplore(el); return; }
+    var base = location.href;
+    var link = buildShareLink(base, p.id, "share");
+    var wa = "https://wa.me/?text=" + encodeURIComponent(
+      t().waText(p.name, pct0(p.risk)) + link);
+    var visits = Object.keys(platformState.visits).reduce(function (s, k) {
+      return s + platformState.visits[k];
+    }, 0);
+    var conv = Object.keys(platformState.conversions)
+      .reduce(function (s, k) {
+        return s + platformState.conversions[k];
+      }, 0);
+    el.innerHTML = simBanner() + "<h2>" + esc(t().campaignTitle) +
+      " — " + esc(p.name) + "</h2><p class='lead'>" +
+      esc(t().campaignLead) + "</p>" +
+      "<section class='card'>" + petCard(p) +
+      "<div class='field'><label for='share-link'>" +
+      esc(t().shareLinkLabel) + "</label>" +
+      "<input id='share-link' readonly value='" + esc(link) + "'></div>" +
+      "<p><button type='button' class='primary' id='copy-link'>" +
+      esc(t().copyBtn) + "</button> " +
+      "<a class='btn' href='" + esc(wa) + "' target='_blank' " +
+      "rel='noopener'>" + esc(t().waBtn) + "</a> " +
+      "<span id='copied' aria-live='polite'></span></p></section>" +
+      "<section class='card'><h3>" + esc(t().funnelTitle) + "</h3>" +
+      "<ul><li>" + esc(t().funnelVisits) + ": <b>" + visits +
+      "</b></li><li>" + esc(t().funnelCheckouts) + ": <b>" + conv +
+      "</b></li></ul><p class='hint'>" + esc(t().funnelNote) +
+      "</p></section>";
+    $("copy-link").addEventListener("click", function () {
+      var input = $("share-link");
+      input.select();
+      function done() { $("copied").textContent = t().copiedMsg; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(input.value).then(done, done);
+      } else {
+        try { document.execCommand("copy"); } catch (e) {}
+        done();
+      }
+    });
+  }
+  function renderShelter(el) {
+    var sh = shelterById(shelterPickId) || SAMPLE_SHELTERS[0];
+    var pets = platformPets().filter(function (p) {
+      return p.shelterId === sh.id;
+    });
+    var raised = pets.reduce(function (s, p) {
+      return s + p.raisedMinor;
+    }, 0);
+    var usage = {};
+    pets.forEach(function (p) {
+      Object.keys(p.need.categories).forEach(function (k) {
+        var share = p.targetMinor > 0
+          ? p.raisedMinor * p.need.categories[k] / p.targetMinor : 0;
+        usage[k] = (usage[k] || 0) + Math.round(share);
+      });
+    });
+    var table = costTables()[sh.currency];
+    var dec = CURRENCIES[sh.currency].decimals;
+    function major(minor) { return dec ? minor / 100 : minor; }
+    var fields = [
+      ["dailyFoodCat", t().costDailyFoodCat, table.dailyFood.cat],
+      ["dailyFoodDog", t().costDailyFoodDog, table.dailyFood.dog],
+      ["dailyOtherCat", t().costDailyOtherCat, table.dailyOther.cat],
+      ["dailyOtherDog", t().costDailyOtherDog, table.dailyOther.dog],
+      ["vaccine", t().costVaccine, table.vaccine],
+      ["deworm", t().costDeworm, table.deworm],
+      ["sterilCat", t().costSterilCat, table.sterilize.cat],
+      ["sterilDog", t().costSterilDog, table.sterilize.dog],
+      ["medMinor", t().costMedMinor, table.medicineDaily["2"]],
+      ["medSerious", t().costMedSerious, table.medicineDaily["3"]],
+    ];
+    el.innerHTML = simBanner() + "<h2>" + esc(t().shelterTitle) +
+      "</h2><p class='lead'>" + esc(t().shelterLead) + "</p>" +
+      "<div class='field'><label for='sh-pick'>" + esc(t().shelterPick) +
+      "</label><select id='sh-pick'>" +
+      SAMPLE_SHELTERS.map(function (s) {
+        return "<option value='" + s.id + "'" +
+          (s.id === sh.id ? " selected" : "") + ">" + esc(s.name) +
+          " (" + s.currency + ")</option>";
+      }).join("") + "</select></div>" +
+      "<section class='card'><h3>" + esc(sh.name) + "</h3>" +
+      "<p class='hint'>" + esc(sh.city) + " · " +
+      esc(sh.verified ? t().verifiedTag : t().unverifiedTag) + "</p>" +
+      "<p>" + esc(sh.story[lang]) + "</p>" +
+      "<p>" + esc(t().shelterRaised) + ": <b>" +
+      formatMoney(raised, sh.currency, lang) + "</b></p>" +
+      "<h3>" + esc(t().usageTitle) + "</h3><table><tbody>" +
+      Object.keys(usage).filter(function (k) { return usage[k] > 0; })
+        .map(function (k) {
+          var labels = { food: t().catFood, medicine: t().catMedicine,
+            vaccine: t().catVaccine, deworm: t().catDeworm,
+            sterilize: t().catSterilize, other: t().catOther };
+          return "<tr><td>" + esc(labels[k]) +
+            "</td><td class='num'>" +
+            formatMoney(usage[k], sh.currency, lang) + "</td></tr>";
+        }).join("") + "</tbody></table><p class='hint'>" +
+      esc(t().usageNote) + "</p></section>" +
+      "<section><h3>" + esc(t().shelterPets) + "</h3>" +
+      "<div class='pet-grid'>" + pets.map(petCard).join("") +
+      "</div></section>" +
+      "<section class='card'><h3>" + esc(t().costTableTitle) + " (" +
+      sh.currency + ")</h3><p class='hint'>" + esc(t().costTableLead) +
+      "</p><div class='field'><label for='sh-currency'>" +
+      esc(t().currencyLabel) + "</label><select id='sh-currency'>" +
+      Object.keys(CURRENCIES).map(function (cur) {
+        return "<option value='" + cur + "'" +
+          (cur === sh.currency ? " selected" : "") + ">" + cur +
+          "</option>";
+      }).join("") + "</select></div><div class='fields'>" +
+      fields.map(function (f) {
+        return "<div class='field'><label for='cost-" + f[0] + "'>" +
+          esc(f[1]) + "</label><input id='cost-" + f[0] +
+          "' inputmode='decimal' value='" + major(f[2]) + "'></div>";
+      }).join("") + "</div>" +
+      "<p><button type='button' class='primary' id='cost-save'>" +
+      esc(t().saveCostsBtn) + "</button> " +
+      "<button type='button' class='small' id='cost-reset'>" +
+      esc(t().costsResetBtn) + "</button> " +
+      "<span id='cost-msg' aria-live='polite'></span></p></section>";
+    $("sh-pick").addEventListener("change", function () {
+      shelterPickId = this.value; renderShelter(el);
+    });
+    $("sh-currency").addEventListener("change", function () {
+      // Switching currency loads that country's default table (real
+      // local prices), never a converted symbol swap.
+      var cur = this.value;
+      if (!platformState.shelterCosts[cur]) {
+        platformState.shelterCosts[cur] =
+          JSON.parse(JSON.stringify(DEFAULT_COST_TABLES[cur]));
+      }
+      sh.currency = cur;
+      saveState(); renderShelter(el); renderPlatform();
+    });
+    $("cost-save").addEventListener("click", function () {
+      function val(key) {
+        var v = parseMoneyMinor($("cost-" + key).value, sh.currency);
+        return v === null || v < 0 ? null : v;
+      }
+      var vals = {};
+      var bad = false;
+      fields.forEach(function (f) {
+        vals[f[0]] = val(f[0]);
+        if (vals[f[0]] === null) bad = true;
+      });
+      if (bad) {
+        $("cost-msg").textContent = t().errAmount; return;
+      }
+      platformState.shelterCosts[sh.currency] = {
+        dailyFood: { cat: vals.dailyFoodCat, dog: vals.dailyFoodDog },
+        dailyOther: { cat: vals.dailyOtherCat, dog: vals.dailyOtherDog },
+        medicineDaily: { "1": 0, "2": vals.medMinor,
+                         "3": vals.medSerious },
+        vaccine: vals.vaccine, deworm: vals.deworm,
+        sterilize: { cat: vals.sterilCat, dog: vals.sterilDog },
+      };
+      saveState();
+      renderShelter(el);
+      var msg = $("cost-msg");
+      if (msg) msg.textContent = t().costsSaved;
+    });
+    $("cost-reset").addEventListener("click", function () {
+      delete platformState.shelterCosts[sh.currency];
+      saveState(); renderShelter(el);
+    });
+  }
+  function renderDonor(el) {
+    var pets = platformPets();
+    var byId = {};
+    pets.forEach(function (p) { byId[p.id] = p; });
+    var totals = {}, days = 0, sponsored = {};
+    platformState.donations.forEach(function (d) {
+      totals[d.currency] = (totals[d.currency] || 0) + d.amountMinor;
+      sponsored[d.petId] = true;
+      var p = byId[d.petId];
+      if (p && p.need.dailyMinor > 0) {
+        days += Math.floor(d.amountMinor / p.need.dailyMinor);
+      }
+    });
+    el.innerHTML = simBanner() + "<h2>" + esc(t().donorTitle) +
+      "</h2><p class='lead'>" + esc(t().donorLead) + "</p>" +
+      (platformState.donations.length
+        ? "<section class='card'><p>" + esc(t().donorTotal) + ": <b>" +
+          Object.keys(totals).map(function (cur) {
+            return formatMoney(totals[cur], cur, lang);
+          }).join(" · ") + "</b></p><p>" + esc(t().impactDays(days)) +
+          "</p><h3>" + esc(t().donorPets) + "</h3><div class='pet-grid'>" +
+          Object.keys(sponsored).map(function (id) {
+            return byId[id] ? petCard(byId[id]) : "";
+          }).join("") + "</div><h3>" + esc(t().donorHistory) +
+          "</h3><ul>" +
+          platformState.donations.slice().reverse().map(function (d) {
+            var p = byId[d.petId];
+            return "<li>" + new Date(d.at).toLocaleString(
+              lang === "id" ? "id-ID" : "en-GB") + " — " +
+              esc(p ? p.name : d.petId) + ": <b>" +
+              formatMoney(d.amountMinor, d.currency, lang) +
+              "</b> (" + esc(t().sampleTag) + ")</li>";
+          }).join("") + "</ul></section>"
+        : "<section class='card'><p>" + esc(t().donorEmpty) +
+          "</p><p><a class='btn primary-link' href='#/explore'>" +
+          esc(t().navExplore) + "</a></p></section>");
+  }
+  function renderImpact(el) {
+    el.innerHTML = simBanner() + "<h2>" + esc(t().impactTitle) +
+      "</h2><p class='lead'>" + esc(t().impactLead) + "</p>" +
+      "<section class='card'><h3>" + esc(t().impactModelTitle) +
+      "</h3><div id='impact-method'></div></section>" +
+      "<section class='card'><h3>" + esc(t().impactCostTitle) +
+      "</h3><p>" + esc(t().impactCostBody) + "</p></section>" +
+      "<section class='card'><h3>" + esc(t().impactAbuseTitle) +
+      "</h3><p>" + esc(t().impactAbuseBody) + "</p></section>" +
+      "<section class='card'><h3>" + esc(t().impactLimitsTitle) +
+      "</h3><p>" + esc(t().impactLimitsBody) + "</p></section>";
+    var src = $("method-body");
+    if (src) $("impact-method").innerHTML = src.innerHTML;
+  }
+  function renderAdmin(el) {
+    var decisions = platformState.admin.decisions || {};
+    var hidden = platformState.admin.hiddenPets || [];
+    el.innerHTML = simBanner() + "<h2>" + esc(t().adminTitle) +
+      "</h2><p class='lead'>" + esc(t().adminLead) + "</p>" +
+      "<section class='card'><h3>" + esc(t().adminVerifyTitle) +
+      "</h3><ul class='admin-list'>" +
+      SAMPLE_SHELTERS.map(function (sh) {
+        var d = decisions[sh.id];
+        var status = d === "approved" ? t().adminApproved
+          : d === "rejected" ? t().adminRejected
+          : sh.verified ? t().verifiedTag : t().adminPending;
+        return "<li><b>" + esc(sh.name) + "</b> · " + esc(sh.city) +
+          " — " + esc(status) +
+          " <button type='button' class='small' data-approve='" +
+          sh.id + "'>" + esc(t().adminApprove) + "</button> " +
+          "<button type='button' class='small' data-reject='" + sh.id +
+          "'>" + esc(t().adminReject) + "</button></li>";
+      }).join("") + "</ul></section>" +
+      "<section class='card'><h3>" + esc(t().adminFlagsTitle) +
+      "</h3>" + (platformState.flags.length
+        ? "<ul>" + platformState.flags.slice().reverse().map(function (f) {
+            return "<li>" + new Date(f.at).toLocaleString(
+              lang === "id" ? "id-ID" : "en-GB") + " — " +
+              esc(f.petId) + ": " + esc((f.flags || []).join(", ")) +
+              " (" + esc(t().sampleTag) + ")</li>";
+          }).join("") + "</ul>"
+        : "<p>" + esc(t().adminNoFlags) + "</p>") + "</section>" +
+      "<section class='card'><h3>" + esc(t().adminModerationTitle) +
+      "</h3><ul class='admin-list'>" +
+      platformPets().map(function (p) {
+        var isHidden = hidden.indexOf(p.id) >= 0;
+        return "<li><b>" + esc(p.name) + "</b> (" +
+          esc(shelterById(p.shelterId).name) + ")" +
+          (isHidden ? " — " + esc(t().adminHidden) : "") +
+          " <button type='button' class='small' data-toggle-pet='" +
+          p.id + "'>" + esc(isHidden ? t().adminShow : t().adminHide) +
+          "</button></li>";
+      }).join("") + "</ul></section>";
+    Array.prototype.forEach.call(
+      el.querySelectorAll("[data-approve],[data-reject]"), function (b) {
+        b.addEventListener("click", function () {
+          var id = b.getAttribute("data-approve") ||
+            b.getAttribute("data-reject");
+          platformState.admin.decisions[id] =
+            b.hasAttribute("data-approve") ? "approved" : "rejected";
+          saveState(); renderAdmin(el);
+        });
+      });
+    Array.prototype.forEach.call(
+      el.querySelectorAll("[data-toggle-pet]"), function (b) {
+        b.addEventListener("click", function () {
+          var id = b.getAttribute("data-toggle-pet");
+          var list = platformState.admin.hiddenPets;
+          var i = list.indexOf(id);
+          if (i >= 0) list.splice(i, 1); else list.push(id);
+          saveState(); renderAdmin(el);
+        });
+      });
+  }
+  var VIEWS = ["home", "explore", "pet", "analysis", "checkout",
+               "campaign", "shelter", "donor", "impact", "admin"];
+  function currentRoute() {
+    var h = location.hash || "#/home";
+    var m = /^#\/([a-z]+)(?:\/([A-Za-z0-9-]+))?/.exec(h);
+    if (!m || VIEWS.indexOf(m[1]) < 0) return { view: "home", id: null };
+    return { view: m[1], id: m[2] || null };
+  }
+  function renderPlatform() {
+    var route = currentRoute();
+    VIEWS.forEach(function (v) {
+      var el = $("view-" + v);
+      if (el) el.hidden = v !== route.view;
+    });
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-nav]"), function (a) {
+        if (a.getAttribute("data-nav") === route.view) {
+          a.setAttribute("aria-current", "page");
+        } else {
+          a.removeAttribute("aria-current");
+        }
+      });
+    var el = $("view-" + route.view);
+    if (!el) return;
+    if (route.view === "home") renderHome(el);
+    else if (route.view === "explore") renderExplore(el);
+    else if (route.view === "pet") renderPet(el, route.id);
+    else if (route.view === "checkout") renderCheckout(el, route.id);
+    else if (route.view === "campaign") renderCampaign(el, route.id);
+    else if (route.view === "shelter") renderShelter(el);
+    else if (route.view === "donor") renderDonor(el);
+    else if (route.view === "impact") renderImpact(el);
+    else if (route.view === "admin") renderAdmin(el);
+    // analysis view is static DOM, already rendered by the 3-step code
+  }
+
   var samples = [
     { name: "Milo", type: "dog", ageMonths: 48, gender: "male",
       maturitySize: 3, furLength: 1, vaccinated: "not-sure",
@@ -1188,5 +2460,28 @@
     samples.forEach(function (p) { queue.push(assess(p, true)); });
   }
   current = queue[0] || assess(samples[0], true);
+  // Share-to-sponsor landing: ?pet=<id>&ref=<source> records a local
+  // visit (engagement only, never funds) and opens that pet.
+  var langParam = /[?&]lang=(en|id)\b/.exec(location.search);
+  if (langParam) lang = langParam[1];
+  var share = parseShareParams(location.search, location.hash);
+  shareSource = share.ref;
+  if (share.pet && SAMPLE_PETS.some(function (p) {
+        return p.id === share.pet;
+      })) {
+    platformState.visits[shareSource] =
+      (platformState.visits[shareSource] || 0) + 1;
+    if (!/^#\//.test(location.hash)) {
+      location.hash = "#/pet/" + share.pet;
+    }
+    saveState();
+  }
+  window.addEventListener("hashchange", function () {
+    renderPlatform();
+    var main = $("main");
+    if (main) main.scrollIntoView();
+  });
+  var rankSel = $("rank-mode");
+  if (rankSel) rankSel.addEventListener("change", renderQueue);
   applyLanguage();
 })(typeof window !== "undefined" ? window : globalThis);
