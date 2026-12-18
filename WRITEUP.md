@@ -111,9 +111,10 @@ runs on GitHub Pages' free tier, so actual hosting cost is RM 0. One converted s
 covers roughly 3–10 days of care for a typical pet in our cost table,
 so a handful of sponsors per shelter per month pays for the system many
 times over. The care-cost table is a stated planning assumption,
-anchored below SPCA Selangor's published housing donation tiers
-(RM 250/month cat, RM 415/month dog; demo base RM 6/RM 9 a day) and
-inside private-vet ranges for one-offs (sources in the demo's "How it
+anchored well below basic commercial boarding in Malaysia (from
+about RM 28/night cat, RM 35 dog; demo base RM 6/RM 9 a day), with
+one-offs inside private-vet ranges and below SPCA Selangor's
+RM 280/RM 350 adoption packages (sources in the demo's "How it
 works" and DATA_SOURCES.md). We claim no fundraising lift until tested with a real
 shelter; the expensive part of fundraising is trust and specificity,
 which is what the packages provide.

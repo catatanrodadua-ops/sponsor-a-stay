@@ -51,19 +51,19 @@ where it sits; the demo table itself was not changed to match them:
 
 | Figure | Value | Source |
 |---|---|---|
-| SPCA Selangor adoption package, cat | RM 280 (first vaccination, deworming, compulsory sterilisation, carrier) | SPCA Selangor official site, Adopt page: https://www.spca.org.my/what-you-can-do-to-help/adopt/ (accessed 2026-12-18) |
-| SPCA Selangor adoption package, dog | RM 350 (3 vaccinations, deworming, sterilisation) | Same official Adopt page (accessed 2026-12-18) |
-| SPCA Selangor monthly housing donation tier, cat | RM 250/month (≈RM 8.2/day) | Secondary source akta.pro quoting spca.org.my (accessed 2026-12-18); published donation tier, not verified as an official price on the SPCA site itself |
-| SPCA Selangor monthly housing donation tier, dog | RM 415/month (≈RM 13.6/day) | Same secondary source and caveat |
-| Private-vet vaccination, cat | RM 40–80 per dose | Oyen, vet cost guide Malaysia 2026: https://www.oyen.my/post/vet-cost-malaysia-2026 (accessed 2026-12-18) |
-| Private-vet vaccination, dog | RM 50–100 per dose | Same Oyen guide |
-| Private-vet sterilisation, cat | RM 120–180 male, RM 150–250 female | Same Oyen guide |
-| Private-vet sterilisation, dog | RM 180–300 male, RM 300–800 female | Same Oyen guide |
-| Commercial boarding, basic | from ~RM 28/night cat, ~RM 35/night dog | pet-malaysia.com (accessed 2026-12-18); commercial price, far above a shelter's internal cost |
+| SPCA Selangor adoption package, cat | RM 280 (first vaccination, deworming, compulsory sterilisation, carrier) | VERIFIED on the official site, Adopt page: https://www.spca.org.my/what-you-can-do-to-help/adopt/ (checked 2026-12-18) |
+| SPCA Selangor adoption package, dog | RM 350 (3 vaccinations, deworming, sterilisation) | VERIFIED, same official Adopt page (checked 2026-12-18) |
+| SPCA Selangor monthly housing donation tier, cat | RM 250/month (≈RM 8.2/day) | SECONDARY SOURCE ONLY (akta.pro quoting spca.org.my). NOT found on the official spca.org.my site when checked 2026-12-18 — do not cite as an official price; withdrawn from the demo UI, writeup and README |
+| SPCA Selangor monthly housing donation tier, dog | RM 415/month (≈RM 13.6/day) | Same secondary-only caveat; not on the official site per 2026-12-18 check, withdrawn from UI/writeup/README |
+| Private-vet vaccination, cat | RM 40–80 per dose | VERIFIED in the article: Oyen, vet cost guide Malaysia 2026 (Feb 2026 guide): https://www.oyen.my/post/vet-cost-malaysia-2026 (checked 2026-12-18) |
+| Private-vet vaccination, dog | RM 50–100 per dose | Same Oyen guide, verified in the article |
+| Private-vet sterilisation, cat | RM 120–180 male, RM 150–250 female | Same Oyen guide, verified in the article |
+| Private-vet sterilisation, dog | RM 180–300 male, RM 300–800 female | Same Oyen guide, verified in the article |
+| Commercial boarding, basic | from ~RM 28/night cat, ~RM 35/night dog | VERIFIED at pet-malaysia.com: https://pet-malaysia.com/en/blog/pet-boarding-malaysia/ (their sources: Oyen/PetFamily/PetBacker 2026; checked 2026-12-18); commercial price, far above a shelter's internal cost |
 
-Reading: the demo daily base (RM 6/RM 9) sits below SPCA Selangor's
-published housing tiers (≈RM 8.2/RM 13.6 a day) and far below
-commercial boarding; the one-off vaccination/sterilisation figures sit
+Reading: the demo daily base (RM 6/RM 9) sits far below basic
+commercial boarding (~RM 28/RM 35 a night); the one-off
+vaccination/sterilisation figures sit
 inside or below the private-vet ranges and below the SPCA adoption
 packages. A sanity-check with a real shelter is still ideal before
 claiming these as any specific shelter's costs.

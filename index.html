@@ -725,28 +725,24 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
           "paid API. Data source: " + source + ".";
       },
       queueStorageNote: "The queue is saved on this device only (browser storage), so it is still here after a reload. On a shared device, clear the queue when you are done.",
-      methodCosts: "<b>Where the cost figures sit.</b> The demo table is a " +
-        "conservative planning assumption, not a measured shelter price: " +
-        "RM 6/day (cat) and RM 9/day (dog) before size/health " +
-        "adjustments, vaccination RM 80, deworming RM 30, sterilisation " +
-        "RM 150 (cat) / RM 250 (dog). For scale, SPCA Selangor's " +
-        "published monthly donation tiers put housing at RM 250/month " +
-        "for a cat and RM 415/month for a dog (about RM 8.2 and " +
-        "RM 13.6 a day), so the demo's daily base sits below that; " +
-        "commercial boarding in Malaysia starts around RM 28/night " +
-        "(cat) and RM 35 (dog), far above a shelter's internal cost. " +
-        "The one-off figures sit inside or below private-vet ranges " +
-        "(Oyen's 2026 Malaysia guide: vaccination RM 40\u201380 per dose " +
-        "for cats, RM 50\u2013100 for dogs; sterilisation RM 120\u2013250 " +
-        "for cats and RM 180\u2013800 for dogs depending on sex) and " +
-        "below SPCA Selangor's adoption packages (RM 280 cat / RM 350 " +
-        "dog, including first vaccination(s), deworming and compulsory " +
-        "sterilisation). Shelters should still replace the table with " +
-        "their own figures. Sources: " +
+      methodCosts: "<b>Where the cost figures sit.</b> The demo table " +
+        "(RM 6/day cat, RM 9/day dog before size/health adjustments, " +
+        "plus one-off vaccination, deworming and sterilisation) is a " +
+        "conservative planning assumption, not a measured shelter " +
+        "price \u2014 well below basic commercial boarding in Malaysia " +
+        "(from about RM 28/night for a cat, RM 35 for a dog). Its " +
+        "one-off figures sit inside or below private-vet ranges " +
+        "(Oyen's 2026 Malaysia guide) and below SPCA Selangor's " +
+        "adoption packages (RM 280 cat / RM 350 dog, including " +
+        "vaccination, deworming and compulsory sterilisation); " +
+        "shelters should replace the table with their own figures. " +
+        "Sources: " +
         "<a href='https://www.spca.org.my/what-you-can-do-to-help/adopt/'>" +
         "SPCA Selangor \u2014 Adopt</a>, " +
         "<a href='https://www.oyen.my/post/vet-cost-malaysia-2026'>" +
-        "Oyen \u2014 vet costs in Malaysia 2026</a>.",
+        "Oyen \u2014 vet costs in Malaysia 2026</a>, " +
+        "<a href='https://pet-malaysia.com/en/blog/pet-boarding-malaysia/'>" +
+        "pet-malaysia.com \u2014 pet boarding in Malaysia</a>.",
       dataWarnReal: "Model trained on the real competition starter data (14,993 historical listings; sample pets above are illustrative). Historical listings are not live shelter data, and associations are not causal effects.",
       modelNoteReal: " (held-out test, real starter data).",
       modelNoteSynthetic: " (synthetic pipeline check only).",
@@ -893,30 +889,24 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
           "server, tanpa API berbayar. Sumber data: " + source + ".";
       },
       queueStorageNote: "Antrean tersimpan di perangkat ini saja (penyimpanan browser), jadi tetap ada setelah halaman dimuat ulang. Kalau perangkat dipakai bergantian, kosongkan antrean setelah selesai.",
-      methodCosts: "<b>Di mana posisi angka biaya ini.</b> Tabel demo adalah " +
-        "asumsi perencanaan yang konservatif, bukan harga shelter yang " +
-        "terukur: RM 6/hari (kucing) dan RM 9/hari (anjing) sebelum " +
-        "penyesuaian ukuran/kesehatan, vaksinasi RM 80, obat cacing " +
-        "RM 30, sterilisasi RM 150 (kucing) / RM 250 (anjing). Sebagai " +
-        "pembanding, tier donasi bulanan yang dipublikasikan SPCA " +
-        "Selangor menaruh biaya housing di RM 250/bulan untuk kucing " +
-        "dan RM 415/bulan untuk anjing (sekitar RM 8,2 dan RM 13,6 " +
-        "per hari), jadi biaya harian dasar demo berada di bawahnya; " +
-        "boarding komersial di Malaysia mulai sekitar RM 28/malam " +
-        "(kucing) dan RM 35 (anjing), jauh di atas biaya internal " +
-        "shelter. Angka sekali bayarnya berada di dalam atau di bawah " +
-        "rentang vet swasta (panduan Oyen 2026 untuk Malaysia: " +
-        "vaksinasi RM 40\u201380 per dosis untuk kucing, RM 50\u2013100 " +
-        "untuk anjing; sterilisasi RM 120\u2013250 untuk kucing dan " +
-        "RM 180\u2013800 untuk anjing tergantung jenis kelamin) dan di " +
-        "bawah paket adopsi SPCA Selangor (RM 280 kucing / RM 350 " +
-        "anjing, termasuk vaksin pertama, obat cacing, dan steril " +
-        "wajib). Shelter tetap sebaiknya mengganti tabel ini dengan " +
-        "angka mereka sendiri. Sumber: " +
+      methodCosts: "<b>Di mana posisi angka biaya ini.</b> Tabel demo " +
+        "(RM 6/hari kucing, RM 9/hari anjing sebelum penyesuaian " +
+        "ukuran/kesehatan, plus vaksinasi, obat cacing, dan " +
+        "sterilisasi sekali bayar) adalah asumsi perencanaan yang " +
+        "konservatif, bukan harga shelter yang terukur \u2014 jauh di " +
+        "bawah boarding komersial dasar di Malaysia (mulai sekitar " +
+        "RM 28/malam untuk kucing, RM 35 untuk anjing). Angka sekali " +
+        "bayarnya berada di dalam atau di bawah rentang vet swasta " +
+        "(panduan Oyen 2026 untuk Malaysia) dan di bawah paket adopsi " +
+        "SPCA Selangor (RM 280 kucing / RM 350 anjing, termasuk " +
+        "vaksinasi, obat cacing, dan steril wajib); shelter sebaiknya " +
+        "mengganti tabel ini dengan angka mereka sendiri. Sumber: " +
         "<a href='https://www.spca.org.my/what-you-can-do-to-help/adopt/'>" +
         "SPCA Selangor \u2014 Adopt</a>, " +
         "<a href='https://www.oyen.my/post/vet-cost-malaysia-2026'>" +
-        "Oyen \u2014 biaya vet di Malaysia 2026</a>.",
+        "Oyen \u2014 biaya vet di Malaysia 2026</a>, " +
+        "<a href='https://pet-malaysia.com/en/blog/pet-boarding-malaysia/'>" +
+        "pet-malaysia.com \u2014 boarding hewan di Malaysia</a>.",
       dataWarnReal: "Model dilatih dari data starter asli lomba (14.993 listing historis; hewan contoh di atas hanya ilustrasi). Listing historis bukan data shelter live, dan asosiasi bukan efek sebab-akibat.",
       modelNoteReal: " (data uji terpisah, data starter asli).",
       modelNoteSynthetic: " (hanya cek pipeline data sintetis).",
