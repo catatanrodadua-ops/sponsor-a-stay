@@ -5,6 +5,12 @@ joined Kaggle account (`catatanrodadua`). The live PetFinder.my website
 was **not** scraped or queried, per competition rules. No competitor
 code or copy was reused.
 
+## Model feature notes (v4)
+
+- Breed is used only as a coarse group: mixed/local dog (Breed1=307), domestic cat (Breed1 264-266, domestic long/medium/short hair), named-breed cross (Breed2 != 0), named breed, or not sure (population-average fractions). Exact breed identity / target encoding was tested and rejected: no grouped-CV gain.
+- State is a Malaysian-state dropdown (codes from the starter state labels; five largest states get indicators, rest share "other"). State target encoding also gave no grouped-CV gain.
+- Description contributes length only; text features and TF-IDF were tested and rejected on grouped CV. Photo content/sentiment/Pawpularity remain unused.
+
 ## Real starter data (now in use)
 
 - Downloaded from the Kaggle competition

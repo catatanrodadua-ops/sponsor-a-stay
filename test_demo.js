@@ -94,4 +94,44 @@ assert.strictEqual(app.expectedDays(0.5, null), 53);
   assert.ok(!app.STRINGS.id.riskWarn(0.6718, 62).includes("0.6718"));
 }
 
+// v4 ensemble: 60 features, breed/state form fields, unknown defaults
+// are neutral fractions (not purebred/Selangor), risk in (0,1), and a
+// mixed-breed dog scores higher than an otherwise identical purebred.
+{
+  global.window = {};
+  require("./model.js");
+  const model = global.window.SPONSOR_MODEL;
+  assert.strictEqual(model.features.length, 60);
+  assert.strictEqual(model.trees.length, 500);
+  const base = { name: "Milo", type: "dog", ageMonths: 48,
+    gender: "male", maturitySize: 3, furLength: 1,
+    vaccinated: "not-sure", dewormed: "not-sure", sterilized: "no",
+    health: 2, quantity: 1, fee: 0, videoAmt: 0, photoAmt: 2,
+    descriptionLen: 120, colorCount: 2 };
+  const mixed = app.predictRisk(
+    { ...base, breedGroup: "mixed", state: 41326 }, model);
+  const pure = app.predictRisk(
+    { ...base, breedGroup: "pure", state: 41326 }, model);
+  const unknown = app.predictRisk(
+    { ...base, breedGroup: "unknown", state: "unknown" }, model);
+  assert.strictEqual(app.featurise(base, model).length, 60);
+  assert.ok(mixed > pure, "mixed-breed dog risk > purebred");
+  assert.ok(unknown > 0 && unknown < 1);
+  assert.ok(Math.abs(mixed - 0.800468) < 1e-5, "JS/Python parity pin");
+  const v = app.validatePet({ name: "A", type: "cat", age: "3",
+    gender: "female", size: "2", fur: "1", vaccinated: "yes",
+    dewormed: "yes", sterilized: "no", health: "1", quantity: "1",
+    fee: "0", video: "0", photo: "2", colors: "2", desc: "hi",
+    breedGroup: "domestic", state: "41401" });
+  assert.ok(v.ok && v.pet.breedGroup === "domestic" &&
+            v.pet.state === 41401);
+  const v2 = app.validatePet({ name: "", type: "dog", age: "3",
+    gender: "male", size: "2", fur: "1", vaccinated: "yes",
+    dewormed: "yes", sterilized: "no", health: "1", quantity: "1",
+    fee: "0", video: "0", photo: "2", colors: "2", desc: "",
+    breedGroup: "bogus", state: "bogus" });
+  assert.ok(v2.ok && v2.pet.breedGroup === "unknown" &&
+            v2.pet.state === "unknown");
+}
+
 console.log("test_demo.js: all assertions passed");

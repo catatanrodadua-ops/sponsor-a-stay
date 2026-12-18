@@ -35,7 +35,7 @@ the top factors, then the cost line items and sponsor packages.
 > photos, vaccination, deworming, sterilisation. Optional details
 > fold away.
 >
-> Step two: a calibrated model over 34 listing features estimates the
+> Step two: an ensemble model over 60 listing features estimates the
 > probability this pet is still waiting after roughly a month — with
 > its honest range and the factors pushing risk up and down. Risk maps
 > to expected days from the data itself, and a transparent,
@@ -57,13 +57,14 @@ handling. Allocated + unspent must visibly equal the budget.
 **On screen:** Notebook / metrics view: AUC, calibration, grouped
 holdout. Then the offline demo on a phone-width screen.
 
-> "The model uses no breed, state, rescuer identity, or raw text — it
-> cannot memorise who listed the pet. On held-out data it reached AUC
-> 0.672 against a 0.500 baseline, and 0.669 when every test rescuer was
-> unseen. Pets predicted at about 72 percent risk really waited about
-> 73 percent of the time.
+> "Breed enters only as a coarse group a shelter can pick, and
+> rescuer identity and raw text are never used — it cannot memorise
+> who listed the pet. On held-out data it reached AUC 0.704 against
+> a 0.500 baseline, and 0.687 in grouped cross-validation where
+> every fold's rescuers were unseen. Pets predicted at about 74
+> percent risk really waited about 75 percent of the time.
 >
-> The app is about 63 kilobytes, works offline in English and Bahasa
+> The app is about 173 kilobytes, works offline in English and Bahasa
 > Indonesia, with no server and no paid API — effectively zero ringgit
 > to run, RM 25 per thousand monthly users worst case."
 

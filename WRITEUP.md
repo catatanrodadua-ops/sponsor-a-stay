@@ -19,7 +19,7 @@ decimal places. Simple means a donor or judge finishes in three steps.
 
 ## What we built
 
-Sponsor-a-Stay is a static web app (~83 KB, works offline, no server, no
+Sponsor-a-Stay is a static web app (~173 KB, works offline, no server, no
 paid API) with a real model under the hood, in English and Bahasa
 Indonesia:
 
@@ -27,20 +27,26 @@ Indonesia:
    photos, vaccination/deworming/sterilisation); optional details fold
    away. Invalid input gets a specific, plain-language error next to the
    field, not a silent failure.
-2. **See risk and cost.** An L2-regularised logistic regression over 34
-   listing features, Platt-calibrated on held-out data, estimates
-   P(slow adoption), defined as AdoptionSpeed ≥ 3 (still waiting after
-   roughly a month; ≥ 2 would label 77% of listings slow, ≥ 4 would
-   ignore the 31–90-day band shelters must also fund). The page shows the
-   estimate *with its honest range*: the calibration bin it falls in,
-   that bin's observed rate, and its Wilson 95% interval. It also names
-   the top factors pushing this pet's risk up and down, from the model
-   coefficients — associations, not causal effects. Risk maps to
-   expected days using the starter data itself (fast listings averaged
-   ≈12 days, slow ones ≈94, with speed 4 capped at a stated 120 days
-   because it is censored), and a transparent, shelter-editable cost
-   table turns that into a ringgit figure with line items and a low–high
-   total range. Sponsor packages (7 or 30 days of care, vaccination,
+2. **See risk and cost.** An ensemble of logistic regression (40%)
+   and LightGBM gradient boosting (60%, 500 shallow trees running in
+   the browser) over 60 listing features estimates P(slow adoption),
+   defined as AdoptionSpeed ≥ 3 (still waiting after roughly a month;
+   ≥ 2 would label 77% of listings slow, ≥ 4 would ignore the
+   31–90-day band shelters must also fund). Breed enters only as a
+   coarse group a shelter can pick from a dropdown (mixed/local,
+   domestic cat, named-breed cross, named breed, not sure) and state
+   as a Malaysian-state dropdown; both are optional, and "not sure"
+   maps to population-average values rather than a silent guess. The
+   page shows the estimate *with its honest range*: the calibration
+   bin it falls in, that bin's observed rate, and its Wilson 95%
+   interval. It also names the top factors pushing this pet's risk up
+   and down, from the logistic component's coefficients —
+   associations, not causal effects. Risk maps to expected days using
+   the starter data itself (fast listings averaged ≈12 days, slow
+   ones ≈94, with speed 4 capped at a stated 120 days because it is
+   censored), and a transparent, shelter-editable cost table turns
+   that into a ringgit figure with line items and a low–high total
+   range. Sponsor packages (7 or 30 days of care, vaccination,
    sterilisation, full expected stay) are one tap each.
 3. **Split a budget.** A monthly budget is allocated across a campaign
    queue, highest-risk first. All money is integer sen; daily cost is
@@ -65,30 +71,35 @@ The model is trained on the real competition starter data: `train.csv`,
 issue). Missing values are limited to Name (1,265) and Description (13);
 there are no duplicate PetIDs and no exact duplicate rows. No
 PetFinder.my website data was scraped or queried, and raw competition
-data is not redistributed. Features are all replicable from the demo
-form: breed, state, rescuer identity, and raw name/description text are
-excluded by design (only "has a name" and description length are used),
-so the model cannot memorise who listed the pet.
+data is not redistributed. Features are all replicable from the demo form: rescuer identity,
+exact breed identity, and raw name/description text are excluded by
+design (only "has a name", description length, a coarse breed group,
+and state are used), so the model cannot memorise who listed the pet.
 
-Validation is stratified 80/20 train/test (fit 10,196 / calibration
-1,799 / test 2,998), with the scaler and Platt calibration fitted only
-on training partitions. On the held-out test set (prevalence 49.7%) the
-calibrated model reached **AUC 0.672, log loss 0.647, Brier 0.228**,
-versus a prevalence baseline at AUC 0.500, log loss 0.693, Brier 0.250.
-Calibration quintiles tracked observed rates closely (predicted
-28.7/40.7/50.3/59.6/71.5% vs observed 29.8/39.6/49.2/57.1/73.0%).
-Per-segment AUCs: cats 0.675 (n=1,337), dogs 0.663 (n=1,661), age
-<6 months 0.631 (n=1,905), 6–24 months 0.675 (n=805), >24 months 0.691
-(n=288), healthy 0.673 (n=2,896), unwell 0.662 (n=102 — small, read
-with care). A grouped-by-rescuer holdout (1,063 rescuers, 2,999
-listings, zero rescuer overlap) gave AUC 0.669, so performance is not
-rescuer memorisation. The 34-feature set was chosen by 5-fold CV (AUC
-0.643 → 0.663 over the 17-feature base); a gradient-boosting comparison
-reached slightly higher AUC (0.673–0.678) but worse log loss/Brier and
-no readable per-factor contributions, so the calibrated logistic model
-ships. Largest standardised coefficients: under 3 months old −0.29,
-dog +0.26, listing quantity +0.19, older age +0.19 — expected
-directions, reported as associations.
+Model selection used grouped-by-rescuer 5-fold CV (whole rescuers
+per fold, zero overlap, pooled out-of-fold metrics on all 14,993
+listings). Ablation: previous 34-feature logistic AUC 0.661 /
+log loss 0.653; +coarse breed group 0.675 / 0.645 (the single
+biggest gain — mixed/local-breed dogs and domestic cats wait
+longer); logistic on all 60 features 0.679 / 0.643; LightGBM 0.686 /
+0.638; shipped 0.4/0.6 blend **AUC 0.687, log loss 0.637, Brier
+0.223, accuracy 63.9%**. Exact-breed/state target encoding,
+description-text features, and TF-IDF were tested and rejected: no
+grouped-CV gain over the coarse dropdown groups. Post-hoc Platt and
+isotonic calibration on a grouped calibration slice both worsened
+grouped-CV log loss and calibration, so none is applied; blended
+out-of-fold calibration quintiles track observed rates closely
+(predicted 28.5/39.1/48.2/58.8/74.1% vs observed
+28.8/38.9/47.6/58.3/75.1%). On a stratified held-out test split
+(n=2,998, prevalence 49.7%) the blend reached **AUC 0.704, log loss
+0.625, Brier 0.218** versus a prevalence baseline at AUC 0.500,
+log loss 0.693, Brier 0.250. Per-segment test AUCs: cats 0.699
+(n=1,337), dogs 0.706 (n=1,661), age <6 months 0.656 (n=1,905),
+6–24 months 0.719 (n=805), >24 months 0.736 (n=288), healthy 0.705
+(n=2,896), unwell 0.681 (n=102 — small, read with care). Largest
+standardised logistic coefficients: mixed/local-breed dog +0.51,
+older age +0.46, age 3–12 months +0.30, more photos −0.29 —
+expected directions, reported as associations.
 
 ## Who pays, and how money reaches shelters
 
@@ -103,7 +114,8 @@ funded or adopted, and shelters verify identity before payouts.
 
 ## Operating cost vs funds raised
 
-Inference is 34 multiply-adds in the donor's browser. Hosting the
+Inference is 60 features, one dot product, and 500 shallow
+tree traversals in the donor's browser — still no server. Hosting the
 static files on a free tier costs effectively RM 0 at this scale; even
 budgeting RM 25/month for a small paid tier and domain, that is
 **≈ RM 25 per 1,000 monthly users** worst case; the live demo
@@ -127,13 +139,14 @@ which is what the packages provide.
   length only.
 - Replace planning-assumption costs with a real shelter's own figures (published-price anchors are in place, a partner shelter check is not); the 120-day
   cap for speed-4 listings is a stated assumption, not an observation.
-- Add photo/description-quality features only if they earn their
-  complexity in AUC and log loss.
+- Photo content/sentiment/Pawpularity features remain unused; text
+  features beyond description length were tested and did not earn
+  their complexity in grouped-CV AUC or log loss.
 - A/B test package framing with a real shelter before claiming impact.
 
 ## Links
 
 - Live demo: https://catatanrodadua-ops.github.io/sponsor-a-stay/
-- Public notebook: [Kaggle notebook URL]
+- Public notebook: https://www.kaggle.com/code/catatanrodadua/sponsor-a-stay-long-stay-model-ai-fur-good
 - Code repository: https://github.com/catatanrodadua-ops/sponsor-a-stay
 - Demo video (≤ 3 min): [YouTube URL]

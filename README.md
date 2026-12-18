@@ -1,4 +1,4 @@
-# Sponsor-a-Stay — PetFinder.my AI Fur Good (v3 package, real-data model)
+# Sponsor-a-Stay — PetFinder.my AI Fur Good (v4 package, real-data model)
 
 **Brief: detailed and precise, but still simple and easy to access.**
 Long-stay risk model + costed sponsor packages + donor budget matching,
@@ -11,21 +11,34 @@ verified joined; nothing has been submitted on Kaggle yet. Public repo:
 https://github.com/catatanrodadua-ops/sponsor-a-stay
 Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponsor-a-stay/
 
+## What v4 changed (stronger model, grouped-CV ablation)
+
+- Ensemble: 0.4 × L2 logistic regression + 0.6 × LightGBM (500
+  shallow 7-leaf trees exported as compact JSON, ~68 KB) over **60
+  form-replicable features**. New: coarse breed group dropdown
+  (mixed/local, domestic cat, named-breed cross, named breed, not
+  sure), Malaysian-state dropdown, and interactions from existing
+  fields. Both new fields are optional; "not sure" maps to
+  population-average fractions, not a silent guess.
+- Grouped-by-rescuer 5-fold CV (pooled OOF, n=14,993): v3
+  34-feature logistic AUC 0.6605 → +coarse breed 0.6750 → logistic
+  60 features 0.6793 → LightGBM 0.6863 → **shipped blend AUC
+  0.6872, log loss 0.6372, Brier 0.2232**. Held-out test (n=2,998):
+  **AUC 0.7042, log loss 0.6252, Brier 0.2180, accuracy 65.3%**.
+- Exact-breed/state target encoding, description-text features and
+  TF-IDF tested and rejected (no grouped-CV gain over coarse
+  groups). Post-hoc Platt/isotonic calibration worsened grouped-CV
+  calibration, so none is applied; OOF calibration quintiles track
+  observed rates within ~1 point.
+- Demo is one self-contained ~173 KB HTML file, still offline,
+  zero external scripts. Python/JS prediction parity pinned in
+  `test_demo.js`.
+
 ## What v3 changed (real starter data refit)
 
 - Model refit on the **real competition starter data** (`train.csv`,
-  14,993 listings, downloaded from James's joined Kaggle account;
-  licence-restricted raw files stay in `hidden_files/`, never in this
-  package or a public repo). Test AUC **0.672** (synthetic v2 claimed
-  0.745 — that number is retired; real prevalence is 49.7%, not 25.3%).
-- 34 features (17 base + 17 derived, chosen by 5-fold CV: AUC
-  0.643 → 0.663), all replicable from the demo form; breed/state/
-  rescuer identity excluded. Gradient boosting compared and rejected
-  (slightly higher AUC, worse log loss/Brier, unreadable factors).
-- Grouped-by-rescuer holdout added (AUC 0.669, zero rescuer overlap).
-- Risk→days mapping derived from the data (12 + 82 × risk; speed-4
-  capped at a stated 120 days). Demo badge/method text is dynamic:
-  it claims real data only when `model.data_kind == "real"`.
+  14,993 listings; licence-restricted raw files stay in
+  `hidden_files/`, never in this package or a public repo).
 
 ## What v2 changed
 
@@ -37,11 +50,11 @@ Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponso
   the browser language). Sample pets are labelled "sample/contoh".
 
 **Detailed & precise**
-- Probabilities are Platt-calibrated and shown with an honest range: the
+- Probabilities are shown with an honest range: the
   calibration bin, its observed rate, and its Wilson 95% interval — not a
   falsely precise single number. The lead calls the output a rough
   estimate, and an honest-limit line next to the risk result states the
-  test AUC (0.67 vs 0.50 chance, ~62% accuracy). Cost totals also show a
+  test AUC (0.70 vs 0.50 chance, ~65% accuracy). Cost totals also show a
   low–high range (interval widened to include the point estimate), and
   the total row itself is labelled a planning assumption.
 - Top factors pushing this pet's risk up/down, from model coefficients.
@@ -63,13 +76,14 @@ Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponso
   it, and a cleared queue stays cleared.
 - Specific validation errors per field (required / whole number / range /
   money format), in both languages, with focus moved to the first error.
-- Training: stratified splits, Platt calibration on a held-out slice,
-  explicit leakage checks (no target/ID features, zero split overlap, no
-  exact duplicate rows), prevalence baseline, calibration table, and
-  per-segment metrics (cat/dog, age bands, health).
+- Training: grouped-by-rescuer 5-fold CV ablation for model
+  selection, stratified held-out test split, explicit leakage checks
+  (no target/ID features, zero split overlap, no exact duplicate
+  rows), prevalence baseline, calibration table, and per-segment
+  metrics (cat/dog, age bands, health).
 
 **Easy to access**
-- Static demo, one self-contained `index.html` (~83 KB, model + app
+- Static demo, one self-contained `index.html` (~173 KB, model + app
   inlined), works offline from `file://`, no server, no
   paid API, system fonts, no external requests. Dark mode follows
   `prefers-color-scheme`; the full "How it works" section is bilingual.
@@ -79,14 +93,14 @@ Live demo (GitHub Pages, free tier): https://catatanrodadua-ops.github.io/sponso
 
 | File | What it is |
 |---|---|
-| `index.html` | The demo: one self-contained file (EN/ID), model and app inlined — safe to copy/share on its own. Judges can enter a new pet and get calibrated risk + interval, factors, costed need, packages, and exact budget allocation. |
+| `index.html` | The demo: one self-contained file (EN/ID), model and app inlined — safe to copy/share on its own. Judges can enter a new pet and get risk + honest interval, factors, costed need, packages, and exact budget allocation. |
 | `app.js` + `model.js` | Readable demo sources. `app.js` is edited by hand; `model.js` is generated by `train_model.py`. After changing either, run `build_demo.py` to re-inline them into `index.html`. |
 | `build_demo.py` | Regenerates the inlined script blocks in `index.html` from `model.js` + `app.js` (marker comments in the HTML). |
 | `test_demo.js` | Node tests (`node test_demo.js`): same-name/unnamed allocation, budget invariant, days-formula fallback, EN/ID string parity. |
-| `train_model.py` | Trains L2 logistic regression (34 features) + Platt calibration (numpy/pandas only); EDA, leakage checks, baseline, segment + grouped-rescuer metrics; exports `model.json`, `model.js`, `metrics.json`. Finds real `train.csv` in `../../hidden_files/data/`, `./data/`, env `DATA_CSV`, or `/kaggle/input/**`; labelled synthetic fallback only if none exists. Python mirrors of the demo's money/prediction functions live here for cross-checking. |
+| `train_model.py` | Trains the logistic+LightGBM ensemble (60 features; needs scikit-learn + lightgbm, both standard on Kaggle); grouped-CV ablation, EDA, leakage checks, segment metrics |
 | `sponsor_a_stay.ipynb` | Kaggle notebook: same training code, runs end-to-end, exports demo parameters. |
 | `model.json` / `model.js` / `metrics.json` | Generated by `train_model.py` — do not edit by hand. |
-| `WRITEUP.md` | Draft Kaggle Writeup (English, 1,199 words incl. draft notes; limit 1,500), real-data metrics with [bracketed] items to fill. |
+| `WRITEUP.md` | Draft Kaggle Writeup (English, 1,315 words incl. draft notes; limit 1,500), real-data metrics with [bracketed] items to fill. |
 | `DATA_SOURCES.md` | Research notes on the starter dataset/schema. |
 | `VIDEO_SCRIPT.md` | Demo video script (≤3 min) with shot list. |
 | `cover.png` / `make_cover.py` | Writeup cover image (1200×630) and its generator script. |
@@ -105,9 +119,9 @@ xdg-open index.html      # demo, no server needed, single file
 node --check app.js && node --check model.js
 ```
 
-Requirements: Python 3 with `numpy` and `pandas` (preinstalled on Kaggle).
+Requirements: Python 3 with `numpy`, `pandas`, `scikit-learn` and `lightgbm` (all preinstalled on Kaggle).
 
-## Verified v3 results (real starter data)
+## Verified v4 results (real starter data)
 
 EDA: 14,993 listings × 24 columns; AdoptionSpeed 0/1/2/3/4 =
 410/3,090/4,037/3,259/4,197, so target P(speed ≥ 3) prevalence is
@@ -118,20 +132,25 @@ and Description (13); no duplicate PetIDs or exact duplicate rows;
 with no photo (median 3, max 30); health mostly healthy (14,478 /
 481 minor / 34 serious).
 
+Grouped-by-rescuer 5-fold CV ablation (pooled OOF, n=14,993):
+34-feature logistic AUC 0.6605 / log loss 0.6534 → +coarse breed
+0.6750 / 0.6450 → logistic 60 features 0.6793 / 0.6429 → LightGBM
+0.6863 / 0.6378 → shipped blend **0.6872 / 0.6372, Brier 0.2232,
+accuracy 63.9%** (fold AUCs 0.663–0.710). OOF calibration quintiles:
+predicted 28.5/39.1/48.2/58.8/74.1% vs observed
+28.8/38.9/47.6/58.3/75.1%.
+
 Stratified split fit 10,196 / calibration 1,799 / test 2,998.
-Calibrated model: **AUC 0.6718, log loss 0.6472, Brier 0.2278,
-accuracy@0.5 0.6167** vs prevalence baseline AUC 0.500, log loss
-0.6931, Brier 0.2500 (uncalibrated log loss 0.6473 — calibration is a
-small correction, reported either way). Calibration quintiles:
-predicted 28.7/40.7/50.3/59.6/71.5% vs observed
-29.8/39.6/49.2/57.1/73.0%. Segment AUCs: cat 0.675 (n=1,337), dog
-0.663 (n=1,661), age <6m 0.631 (n=1,905), 6–24m 0.675 (n=805), >24m
-0.691 (n=288), healthy 0.673 (n=2,896), unwell 0.662 (n=102).
-Grouped-by-rescuer holdout: AUC 0.6688, log loss 0.6470 (1,063
-rescuers held out, test n=2,999, zero overlap) — close to the random
-split, so the model is not memorising rescuers. Leakage checks clean
-(72 test rows share an identical coarse feature+label vector with
-train, expected in listing data; PetIDs unique). Python vs JS outputs
+Shipped blend, held-out test: **AUC 0.7042, log loss 0.6252, Brier
+0.2180, accuracy@0.5 0.6531** vs prevalence baseline AUC 0.500, log
+loss 0.6931, Brier 0.2500. Test calibration quintiles: predicted
+29.0/39.7/48.7/59.2/74.6% vs observed 29.0/35.1/47.7/59.4/77.5%.
+Segment AUCs: cat 0.699 (n=1,337), dog 0.706 (n=1,661), age <6m
+0.656 (n=1,905), 6–24m 0.719 (n=805), >24m 0.736 (n=288), healthy
+0.705 (n=2,896), unwell 0.681 (n=102). Leakage checks clean (68
+test rows share an identical coarse feature+label vector with
+train, expected in listing data; PetIDs unique). Python vs JS
+outputs
 identical (risk diff <1e-9, sen amounts and allocations exact) for 4
 pets including newborn/age-0/fee-0/photo-0/unnamed and senior edge
 cases; budget invariant verified at RM 0 / 5 / 123.45 / 150 / 100,000.
@@ -176,7 +195,7 @@ Not tested automatically (needs a human / real devices before submit):
 ## Cost estimate per 1,000 users
 
 - Inference: client-side arithmetic → **RM 0** marginal, no API keys.
-- Hosting: one ~83 KB static file on GitHub Pages free tier = RM 0;
+- Hosting: one ~173 KB static file on GitHub Pages free tier = RM 0;
   budgeting
   ~RM 25/month (small paid tier + domain) at 1,000 monthly users is
   **≈ RM 25 per 1,000 users per month**, RM 0 on a free tier. Recompute

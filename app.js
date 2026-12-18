@@ -1,4 +1,4 @@
-// Sponsor-a-Stay v3 demo logic (real starter-data model).
+// Sponsor-a-Stay v4 demo logic (real starter-data model).
 // Detailed and precise, but simple: 3 steps, plain language, honest
 // uncertainty, money in whole sen. Pure functions first (unit-testable in
 // Node, mirrored in train_model.py), DOM wiring at the bottom.
@@ -9,11 +9,57 @@
   // ---------------------------------------------------------- pure core --
   function roundHalfUp(x) { return Math.floor(x + 0.5); }
 
+  // Mirror of breed_state_features() in train_model.py. Unknown
+  // breed/state map to training-population fractions exported in the
+  // model, so the optional fields are neutral when left alone.
+  var STATE_CODES = { kl: 41401, selangor: 41326, penang: 41327,
+                      johor: 41336, perak: 41330 };
+  function breedStateFeatures(p, model) {
+    var d = (model && model.unknown_defaults) || {};
+    var bg = p.breedGroup || "unknown", isDog = p.type === "dog";
+    var mixedDog, domesticCat, cross;
+    if (bg === "mixed" || bg === "domestic") {
+      mixedDog = isDog ? 1 : 0; domesticCat = isDog ? 0 : 1; cross = 0;
+    } else if (bg === "cross") {
+      mixedDog = 0; domesticCat = 0; cross = 1;
+    } else if (bg === "pure") {
+      mixedDog = 0; domesticCat = 0; cross = 0;
+    } else {
+      var frac = ((d.breed_unknown || {})[isDog ? "dog" : "cat"]) ||
+        (isDog ? { mixed_dog: 0.73, domestic_cat: 0, cross: 0.31 }
+               : { mixed_dog: 0, domestic_cat: 0.77, cross: 0.25 });
+      mixedDog = frac.mixed_dog; domesticCat = frac.domestic_cat;
+      cross = frac.cross;
+    }
+    var keys = ["kl", "selangor", "penang", "johor", "perak", "other"];
+    var stateFeats, st = p.state;
+    if (typeof st === "number" && st > 0) {
+      stateFeats = keys.slice(0, 5).map(function (k) {
+        return STATE_CODES[k] === st ? 1 : 0;
+      });
+      stateFeats.push(keys.slice(0, 5).some(function (k) {
+        return STATE_CODES[k] === st;
+      }) ? 0 : 1);
+    } else {
+      var sf = d.state_unknown ||
+        { kl: 0.26, selangor: 0.58, penang: 0.06, johor: 0.03,
+          perak: 0.03, other: 0.04 };
+      stateFeats = keys.map(function (k) { return sf[k]; });
+    }
+    return [mixedDog, domesticCat, cross].concat(stateFeats);
+  }
+
   // Mirror of featurise_pet() in train_model.py - keep the two in sync.
-  function featurise(p) {
-    return [
-      p.type === "dog" ? 1 : 0,
-      Math.log1p(Math.max(0, p.ageMonths)),
+  function featurise(p, model) {
+    var ageLog = Math.log1p(Math.max(0, p.ageMonths));
+    var feeLog = Math.log1p(Math.max(0, p.fee || 0));
+    var descLog = Math.log1p(Math.max(0, p.descriptionLen || 0));
+    var photo = Math.min(15, Math.max(0, p.photoAmt || 0));
+    var isDog = p.type === "dog" ? 1 : 0;
+    var qtyLog = Math.log1p(Math.min(10, Math.max(1, p.quantity || 1)));
+    var base = [
+      isDog,
+      ageLog,
       p.gender === "male" ? 1 : 0,
       p.gender === "female" ? 1 : 0,
       p.maturitySize || 2,
@@ -24,10 +70,10 @@
       p.sterilized === "yes" ? 1 : 0,
       p.health || 1,
       Math.min(10, Math.max(1, p.quantity || 1)),
-      Math.log1p(Math.max(0, p.fee || 0)),
+      feeLog,
       Math.min(5, Math.max(0, p.videoAmt || 0)),
-      Math.min(15, Math.max(0, p.photoAmt || 0)),
-      Math.log1p(Math.max(0, p.descriptionLen || 0)),
+      photo,
+      descLog,
       p.colorCount || 1,
       p.gender === "mixed" ? 1 : 0,
       p.dewormed === "no" ? 1 : 0,
@@ -39,30 +85,64 @@
       p.ageMonths > 60 ? 1 : 0,
       (p.photoAmt || 0) === 0 ? 1 : 0,
       (p.fee || 0) === 0 ? 1 : 0,
-      (p.type === "dog" ? 1 : 0) * Math.log1p(Math.max(0, p.ageMonths)),
-      Math.log1p(Math.min(10, Math.max(1, p.quantity || 1))),
+      isDog * ageLog,
+      qtyLog,
       p.health === 2 ? 1 : 0,
       p.health === 3 ? 1 : 0,
       p.maturitySize === 1 ? 1 : 0,
       (p.maturitySize || 2) >= 3 ? 1 : 0,
-      Math.pow(Math.log1p(Math.max(0, p.descriptionLen || 0)), 2),
+      descLog * descLog,
       (p.photoAmt || 0) >= 6 ? 1 : 0,
     ];
+    var inter = [
+      ageLog * ageLog,
+      p.ageMonths >= 3 && p.ageMonths <= 12 ? 1 : 0,
+      p.ageMonths > 12 && p.ageMonths <= 36 ? 1 : 0,
+      feeLog * ageLog,
+      photo * descLog,
+      isDog * (p.maturitySize || 2),
+      (1 - isDog) * (p.furLength || 1),
+      (p.sterilized === "yes" ? 1 : 0) * ageLog,
+      qtyLog * ageLog,
+      photo * photo / 10,
+      (p.fee || 0) > 100 ? 1 : 0,
+      (p.fee || 0) > 0 && (p.fee || 0) <= 100 ? 1 : 0,
+      p.vaccinated === "yes" && p.dewormed === "yes" &&
+        p.sterilized === "yes" ? 1 : 0,
+      p.vaccinated !== "yes" && p.dewormed !== "yes" &&
+        p.sterilized !== "yes" ? 1 : 0,
+      (p.videoAmt || 0) > 0 ? 1 : 0,
+      p.furLength === 3 ? 1 : 0,
+      p.maturitySize === 4 ? 1 : 0,
+    ];
+    return base.concat(breedStateFeatures(p, model), inter);
   }
 
-  function rawLogit(p, model) {
-    var x = featurise(p), z = model.bias;
+  function sigmoid(z) {
+    z = Math.max(-35, Math.min(35, z));
+    return 1 / (1 + Math.exp(-z));
+  }
+
+  function treeValue(tree, x) {
+    var node = tree;
+    while (node.length > 1) {
+      node = x[node[0]] <= node[1] ? node[2] : node[3];
+    }
+    return node[0];
+  }
+
+  // Ensemble risk: 0.4 x logistic + 0.6 x LightGBM (500 shallow trees
+  // exported as compact nested arrays). No post-hoc calibration: it
+  // made grouped-CV calibration worse (see train_model.py).
+  function predictRisk(p, model) {
+    var x = featurise(p, model), z = model.bias;
     for (var i = 0; i < x.length; i++) {
       z += model.weights[i] * (x[i] - model.mean[i]) / model.scale[i];
     }
-    return z;
-  }
-
-  // Calibrated probability (Platt scaling fitted in train_model.py).
-  function predictRisk(p, model) {
-    var z = model.calibration.a * rawLogit(p, model) + model.calibration.b;
-    z = Math.max(-35, Math.min(35, z));
-    return 1 / (1 + Math.exp(-z));
+    var raw = 0, trees = model.trees || [];
+    for (var t = 0; t < trees.length; t++) raw += treeValue(trees[t], x);
+    var w = model.blend_weights || { logistic: 0.4, gbm: 0.6 };
+    return w.logistic * sigmoid(z) + w.gbm * sigmoid(raw);
   }
 
   // Honest uncertainty: the calibration bin this probability falls in,
@@ -76,9 +156,10 @@
     return bins[bins.length - 1] || null;
   }
 
-  // Per-feature push on the logit: positive raises risk, negative lowers.
+  // Per-feature push on the logistic component's logit (the readable
+  // half of the ensemble): positive raises risk, negative lowers.
   function contributions(p, model) {
-    var x = featurise(p);
+    var x = featurise(p, model);
     return model.features.map(function (f, i) {
       return { feature: f,
                value: model.weights[i] * (x[i] - model.mean[i]) / model.scale[i] };
@@ -255,6 +336,10 @@
       quantity: quantity, fee: feeSen / 100, videoAmt: video,
       photoAmt: photo, descriptionLen: String(raw.desc || "").length,
       colorCount: colors,
+      breedGroup: ["mixed", "domestic", "cross", "pure"].indexOf(
+        raw.breedGroup) >= 0 ? raw.breedGroup : "unknown",
+      state: /^\d+$/.test(String(raw.state || ""))
+        ? parseInt(raw.state, 10) : "unknown",
     } };
   }
 
@@ -286,6 +371,11 @@
       short: "Short", long: "Long", quantity: "Animals in this listing",
       fee: "Adoption fee (RM)", videos: "Videos in the listing",
       colors: "Number of colours", desc: "Listing description",
+      breed: "Breed group", breedhint: "Optional, but it helps the estimate a lot. Leave as not sure if you do not know.",
+      breedUnknown: "Not sure", breedMixed: "Mixed / local breed",
+      breedDomestic: "Domestic cat (local breed)",
+      breedCross: "Cross of named breeds", breedPure: "Named breed (purebred)",
+      state: "State", stateUnknown: "Not sure / outside Malaysia",
       deschint: "Only its length is used by the model.",
       descDefault: "Friendly and gentle, litter trained, looking for a patient home.",
       assess: "See risk & cost →",
@@ -373,17 +463,21 @@
       calibObserved: "Observed", calibWilson: "Wilson 95%",
       segAgeLt: "Age <6m", segAgeMid: "Age 6\u201324m", segAgeGt: "Age >24m",
       methodModel: function (f) {
-        return "Logistic regression (" + f.features + " features) + Platt " +
-          "calibration (a=" + f.a + ", b=" + f.b + "), fitted on a " +
-          "held-out calibration slice. Test set n=" + f.n + ": AUC <b>" +
-          f.auc + "</b>, log loss " + f.logLoss + ", Brier " + f.brier +
-          " vs prevalence baseline AUC " + f.baseAuc + ", log loss " +
-          f.baseLogLoss + ", Brier " + f.baseBrier + ". Leakage checks: " +
-          "no forbidden/ID columns as features, zero split overlap, " +
-          "scaler and calibration fitted on training partitions only." +
+        return "Ensemble of logistic regression (40%) and LightGBM " +
+          "gradient boosting (60%, 500 shallow trees running in your " +
+          "browser) over " + f.features + " form-replicable features, " +
+          "including coarse breed group and Malaysian state. Test set " +
+          "n=" + f.n + ": AUC <b>" + f.auc + "</b>, log loss " +
+          f.logLoss + ", Brier " + f.brier + " vs prevalence baseline " +
+          "AUC " + f.baseAuc + ", log loss " + f.baseLogLoss +
+          ", Brier " + f.baseBrier + ". Leakage checks: no ID columns " +
+          "as features, zero split overlap, scaler fitted on training " +
+          "partitions only; exact breed identity and rescuer identity " +
+          "are never used." +
           (f.groupedAuc
-            ? " Grouped-by-rescuer holdout (no rescuer on both sides): " +
-              "AUC " + f.groupedAuc + ", n=" + f.groupedN + "."
+            ? " Grouped-by-rescuer 5-fold CV (no rescuer on both " +
+              "sides, pooled out-of-fold): AUC " + f.groupedAuc +
+              ", n=" + f.groupedN + "."
             : "");
       },
       methodMoney: function (source) {
@@ -446,6 +540,11 @@
       quantity: "Jumlah hewan di listing ini",
       fee: "Biaya adopsi (RM)", videos: "Jumlah video di listing",
       colors: "Jumlah warna", desc: "Deskripsi listing",
+      breed: "Kelompok ras", breedhint: "Opsional, tapi sangat membantu perkiraan. Biarkan tidak tahu kalau belum yakin.",
+      breedUnknown: "Tidak tahu", breedMixed: "Campuran / ras lokal",
+      breedDomestic: "Kucing domestik (ras lokal)",
+      breedCross: "Silangan ras bernama", breedPure: "Ras bernama (purebred)",
+      state: "Negara bagian", stateUnknown: "Tidak tahu / di luar Malaysia",
       deschint: "Model hanya memakai panjang teksnya.",
       descDefault: "Ramah dan lembut, sudah terlatih buang air di tempatnya, mencari rumah yang sabar.",
       assess: "Lihat risiko & biaya →",
@@ -536,18 +635,22 @@
       segAgeLt: "Umur <6 bln", segAgeMid: "Umur 6\u201324 bln",
       segAgeGt: "Umur >24 bln",
       methodModel: function (f) {
-        return "Regresi logistik (" + f.features + " fitur) + kalibrasi " +
-          "Platt (a=" + f.a + ", b=" + f.b + "), dipasang pada irisan " +
-          "kalibrasi terpisah. Data uji n=" + f.n + ": AUC <b>" + f.auc +
+        return "Ensemble regresi logistik (40%) dan gradient boosting " +
+          "LightGBM (60%, 500 pohon dangkal yang jalan di browser " +
+          "kamu) atas " + f.features + " fitur yang bisa direplikasi " +
+          "dari formulir, termasuk kelompok ras kasar dan negara " +
+          "bagian Malaysia. Data uji n=" + f.n + ": AUC <b>" + f.auc +
           "</b>, log loss " + f.logLoss + ", Brier " + f.brier +
           " vs baseline prevalensi AUC " + f.baseAuc + ", log loss " +
           f.baseLogLoss + ", Brier " + f.baseBrier + ". Cek kebocoran " +
-          "data: tidak ada kolom terlarang/ID sebagai fitur, tidak ada " +
-          "tumpang tindih antar-irisan, scaler dan kalibrasi hanya " +
-          "dipasang pada bagian pelatihan." +
+          "data: tidak ada kolom ID sebagai fitur, tidak ada tumpang " +
+          "tindih antar-irisan, scaler hanya dipasang pada bagian " +
+          "pelatihan; identitas ras persis dan identitas rescuer " +
+          "tidak pernah dipakai." +
           (f.groupedAuc
-            ? " Holdout berkelompok per rescuer (tidak ada rescuer di " +
-              "kedua sisi): AUC " + f.groupedAuc + ", n=" + f.groupedN + "."
+            ? " CV 5-fold berkelompok per rescuer (tidak ada rescuer " +
+              "di kedua sisi, out-of-fold gabungan): AUC " +
+              f.groupedAuc + ", n=" + f.groupedN + "."
             : "");
       },
       methodMoney: function (source) {
@@ -654,6 +757,10 @@
       photoAmt: Math.round(num(raw.photoAmt, 0, 30, 0)),
       descriptionLen: Math.round(num(raw.descriptionLen, 0, 100000, 0)),
       colorCount: Math.round(num(raw.colorCount, 1, 3, 1)),
+      breedGroup: oneOf(raw.breedGroup,
+        ["mixed", "domestic", "cross", "pure", "unknown"], "unknown"),
+      state: (typeof raw.state === "number" && raw.state > 0)
+        ? Math.round(raw.state) : "unknown",
     };
   }
   // Returns true if a saved state existed (even an empty queue, which
@@ -966,7 +1073,8 @@
       sterilized: $("f-sterilized").value, health: $("f-health").value,
       quantity: $("f-quantity").value, fee: $("f-fee").value,
       video: $("f-video").value, photo: $("f-photo").value,
-      colors: $("f-colors").value, desc: $("f-desc").value };
+      colors: $("f-colors").value, desc: $("f-desc").value,
+      breedGroup: $("f-breed").value, state: $("f-state").value };
   }
 
   var RANGES = { age: [0, 240], photo: [0, 30], quantity: [1, 10],
@@ -1063,15 +1171,18 @@
     { name: "Milo", type: "dog", ageMonths: 48, gender: "male",
       maturitySize: 3, furLength: 1, vaccinated: "not-sure",
       dewormed: "not-sure", sterilized: "no", health: 2, quantity: 1,
-      fee: 0, videoAmt: 0, photoAmt: 2, descriptionLen: 120, colorCount: 2 },
+      fee: 0, videoAmt: 0, photoAmt: 2, descriptionLen: 120, colorCount: 2,
+      breedGroup: "mixed", state: 41326 },
     { name: "Sasa", type: "cat", ageMonths: 12, gender: "female",
       maturitySize: 1, furLength: 2, vaccinated: "yes", dewormed: "yes",
       sterilized: "yes", health: 1, quantity: 1, fee: 50, videoAmt: 1,
-      photoAmt: 6, descriptionLen: 420, colorCount: 1 },
+      photoAmt: 6, descriptionLen: 420, colorCount: 1,
+      breedGroup: "domestic", state: 41401 },
     { name: "Bruno", type: "dog", ageMonths: 108, gender: "male",
       maturitySize: 2, furLength: 1, vaccinated: "yes", dewormed: "yes",
       sterilized: "yes", health: 3, quantity: 1, fee: 0, videoAmt: 0,
-      photoAmt: 1, descriptionLen: 60, colorCount: 1 },
+      photoAmt: 1, descriptionLen: 60, colorCount: 1,
+      breedGroup: "mixed", state: 41327 },
   ];
   if (!restoreState()) {
     samples.forEach(function (p) { queue.push(assess(p, true)); });
