@@ -235,14 +235,17 @@
   var STRINGS = {
     en: {
       skip: "Skip to step 1",
+      title: "Sponsor-a-Stay — fund the wait, not just the wish",
+      metaDesc: "Predicts which shelter pets wait longest, prices that wait in Malaysian ringgit (RM), and turns it into sponsor packages a donor can fund.",
+      langGroup: "Language",
       badgeReal: "🐾 Demo — sample pets, model trained on 14,993 real starter listings",
       badgeSynthetic: "🐾 Demo — sample pets, synthetic-data model",
-      lead: "Some pets wait months for a home, and every waiting day costs the shelter money. This tool estimates which pets will wait longest, prices that wait in ringgit, and turns it into a sponsor package a donor can fund.",
+      lead: "Some pets wait months for a home, and every waiting day costs the shelter money. This tool estimates which pets will wait longest, prices that wait in Malaysian ringgit (RM), and turns it into a sponsor package a donor can fund.",
       step1short: "Enter the pet", step2short: "See risk & cost",
       step3short: "Pick a package / budget",
       step1h: "Step 1 — Enter the pet",
       step1hint: "Only the basics are needed. Everything is calculated in your browser; nothing is sent anywhere.",
-      name: "Pet name", namehint: "Leave blank if the listing has no name — the model uses that too.", type: "Type", dog: "Dog", cat: "Cat",
+      name: "Pet name", nameplaceholder: "e.g. Milo — or leave blank", namehint: "Leave blank if the listing has no name — the model uses that too.", type: "Type", dog: "Dog", cat: "Cat",
       age: "Age (months)", agehint: "0 for a newborn. 12 months = 1 year.",
       size: "Size when fully grown", small: "Small", medium: "Medium",
       large: "Large", xlarge: "Extra large",
@@ -258,13 +261,17 @@
       fee: "Adoption fee (RM)", videos: "Videos in the listing",
       colors: "Number of colours", desc: "Listing description",
       deschint: "Only its length is used by the model.",
+      descDefault: "Friendly and gentle, litter trained, looking for a patient home.",
       assess: "See risk & cost →",
       step2h: "Step 2 — Risk, cost, and sponsor packages",
       addqueue: "Add this pet to the campaign queue ↓",
+      addqueuehintFirst: "Assess your pet in step 1 first — then you can add it to the queue.",
+      addqueuehintStale: "The form changed since the last assessment. Press \u201CSee risk & cost\u201D again before adding this pet.",
       step3h: "Step 3 — Split a monthly budget",
       step3hint: "The budget funds the highest-risk pets first. Every sen is accounted for: allocated + unspent = your budget.",
       budget: "Monthly budget (RM)", budgetslider: "Or slide",
-      methodh: "Detail & method (for judges)",
+      budgetsliderhint: "The slider covers RM 0–1,000 for quick changes. Type a larger amount above (up to RM 100,000); the slider then stays at its maximum.",
+      methodh: "How it works",
       unnamed: "Unnamed pet", sample: "sample",
       riskOf: function (n) { return n + " — long-stay risk"; },
       bandLow: "● Lower risk", bandMed: "◐ Medium risk",
@@ -325,18 +332,23 @@
       errToolong: "Please keep the name under 60 characters.",
       errBudget: "Please enter a budget like 150 or 150.50 (RM 0 to RM 100,000).",
       dataWarnReal: "Model trained on the real competition starter data (14,993 historical listings; sample pets above are illustrative). Historical listings are not live shelter data, and associations are not causal effects.",
+      modelNoteReal: " (held-out test, real starter data).",
+      modelNoteSynthetic: " (synthetic pipeline check only).",
       dataWarnSynthetic: "⚠️ This build's model was trained on clearly-labelled synthetic data because no real starter dataset was attached. Metrics below validate the pipeline, not real-world performance.",
     },
     id: {
       skip: "Lompat ke langkah 1",
+      title: "Sponsor-a-Stay — danai masa menunggu, bukan sekadar harapan",
+      metaDesc: "Memperkirakan hewan shelter mana yang paling lama menunggu, menghitung biayanya dalam ringgit Malaysia (RM), lalu mengubahnya jadi paket sponsor yang bisa didanai donatur.",
+      langGroup: "Bahasa",
       badgeReal: "🐾 Demo — hewan contoh, model dilatih dari 14.993 listing starter asli",
       badgeSynthetic: "🐾 Demo — hewan contoh, model data sintetis",
-      lead: "Ada hewan yang menunggu berbulan-bulan untuk dapat rumah, dan setiap hari menunggu itu menghabiskan biaya shelter. Alat ini memperkirakan hewan mana yang paling lama menunggu, menghitung biayanya dalam ringgit, lalu mengubahnya jadi paket sponsor yang bisa didanai donatur.",
+      lead: "Ada hewan yang menunggu berbulan-bulan untuk dapat rumah, dan setiap hari menunggu itu menghabiskan biaya shelter. Alat ini memperkirakan hewan mana yang paling lama menunggu, menghitung biayanya dalam ringgit Malaysia (RM), lalu mengubahnya jadi paket sponsor yang bisa didanai donatur.",
       step1short: "Isi data hewan", step2short: "Lihat risiko & biaya",
       step3short: "Pilih paket / budget",
       step1h: "Langkah 1 — Isi data hewan",
       step1hint: "Cukup data dasarnya saja. Semua dihitung di browser kamu; tidak ada data yang dikirim ke mana pun.",
-      name: "Nama hewan", namehint: "Kosongkan bila listing tidak punya nama — itu juga dipakai model.", type: "Jenis", dog: "Anjing", cat: "Kucing",
+      name: "Nama hewan", nameplaceholder: "mis. Milo — atau kosongkan saja", namehint: "Kosongkan bila listing tidak punya nama — itu juga dipakai model.", type: "Jenis", dog: "Anjing", cat: "Kucing",
       age: "Umur (bulan)", agehint: "0 untuk yang baru lahir. 12 bulan = 1 tahun.",
       size: "Ukuran saat dewasa", small: "Kecil", medium: "Sedang",
       large: "Besar", xlarge: "Sangat besar",
@@ -353,13 +365,17 @@
       fee: "Biaya adopsi (RM)", videos: "Jumlah video di listing",
       colors: "Jumlah warna", desc: "Deskripsi listing",
       deschint: "Model hanya memakai panjang teksnya.",
+      descDefault: "Ramah dan lembut, sudah terlatih buang air di tempatnya, mencari rumah yang sabar.",
       assess: "Lihat risiko & biaya →",
       step2h: "Langkah 2 — Risiko, biaya, dan paket sponsor",
       addqueue: "Tambahkan hewan ini ke antrean kampanye ↓",
+      addqueuehintFirst: "Nilai dulu hewanmu di langkah 1 — setelah itu bisa ditambahkan ke antrean.",
+      addqueuehintStale: "Formulir berubah sejak penilaian terakhir. Tekan \u201CLihat risiko & biaya\u201D lagi sebelum menambahkan hewan ini.",
       step3h: "Langkah 3 — Bagi budget bulanan",
       step3hint: "Budget dipakai untuk hewan berisiko tertinggi dulu. Semua sen terhitung: teralokasi + sisa = budget kamu.",
       budget: "Budget bulanan (RM)", budgetslider: "Atau geser",
-      methodh: "Detail & metode (untuk juri)",
+      budgetsliderhint: "Slider mencakup RM 0–1.000 untuk perubahan cepat. Ketik jumlah yang lebih besar di atas (sampai RM 100.000); slider akan mentok di maksimumnya.",
+      methodh: "Cara kerjanya",
       unnamed: "Hewan tanpa nama", sample: "contoh",
       riskOf: function (n) { return n + " — risiko lama menunggu"; },
       bandLow: "● Risiko lebih rendah", bandMed: "◐ Risiko sedang",
@@ -422,6 +438,8 @@
       errToolong: "Nama maksimal 60 karakter.",
       errBudget: "Masukkan budget seperti 150 atau 150.50 (RM 0 sampai RM 100.000).",
       dataWarnReal: "Model dilatih dari data starter asli lomba (14.993 listing historis; hewan contoh di atas hanya ilustrasi). Listing historis bukan data shelter live, dan asosiasi bukan efek sebab-akibat.",
+      modelNoteReal: " (data uji terpisah, data starter asli).",
+      modelNoteSynthetic: " (hanya cek pipeline data sintetis).",
       dataWarnSynthetic: "⚠️ Model versi ini dilatih dengan data sintetis berlabel jelas karena dataset asli tidak terpasang. Metrik di bawah membuktikan pipeline-nya jalan, bukan performa nyata.",
     },
   };
@@ -440,6 +458,16 @@
   function pct0(x) { return String(Math.round(x * 100)); }
 
   var queue = [], current = null, chosenPkg = "days30";
+  // The queue button only accepts the pet currently shown in step 2, and
+  // only while the form still matches that assessment. Any form edit
+  // after assessing disables it again until the user re-assesses, so a
+  // stale result can never be queued by mistake.
+  var assessedFresh = false, assessedOnce = false;
+  function updateAddQueue() {
+    $("add-queue").disabled = !assessedFresh;
+    $("add-queue-hint").textContent = assessedFresh ? ""
+      : assessedOnce ? t().addqueuehintStale : t().addqueuehintFirst;
+  }
 
   function assess(pet, isSample) {
     var risk = predictRisk(pet, model);
@@ -641,9 +669,7 @@
     $("model-note").textContent =
       "Sponsor-a-Stay v" + model.version + " · " + model.data_source +
       " · test AUC " + m.model_test_calibrated.auc +
-      (model.is_synthetic
-        ? " (synthetic pipeline check only)."
-        : " (held-out test, real starter data).");
+      (model.is_synthetic ? s.modelNoteSynthetic : s.modelNoteReal);
   }
 
   function applyLanguage() {
@@ -655,8 +681,23 @@
         var v = t()[el.getAttribute("data-i18n")];
         if (typeof v === "string") el.textContent = v;
       });
-    document.querySelector(".badge").textContent =
+    $("badge").textContent =
       model.is_synthetic ? t().badgeSynthetic : t().badgeReal;
+    document.title = t().title;
+    $("meta-desc").setAttribute("content", t().metaDesc);
+    $("lang-group").setAttribute("aria-label", t().langGroup);
+    Array.prototype.forEach.call(
+      document.querySelectorAll("[data-i18n-placeholder]"), function (el) {
+        el.placeholder = t()[el.getAttribute("data-i18n-placeholder")];
+      });
+    // Translate the sample description only while it is still the
+    // untouched default in either language; never overwrite user text.
+    if ($("f-desc").value === STRINGS.en.descDefault ||
+        $("f-desc").value === STRINGS.id.descDefault) {
+      $("f-desc").value = t().descDefault;
+    }
+    updateAddQueue();
+    updateSliderText();
     // Sample names keep their (sample) tag via the queue renderer.
     if (current) renderResult();
     renderQueue();
@@ -711,26 +752,38 @@
     if (!res.ok) { showErrors(res.errors); return; }
     showErrors({});
     current = assess(res.pet, false);
+    assessedFresh = true; assessedOnce = true; updateAddQueue();
     renderResult();
     var head = $("result-head");
     if (head) head.focus();
   });
 
+  $("pet-form").addEventListener("input", function () {
+    if (assessedFresh) { assessedFresh = false; updateAddQueue(); }
+  });
   $("add-queue").addEventListener("click", function () {
-    if (!current) return;
+    if (!current || !assessedFresh) return;
     queue.push(current);
     renderQueue();
     $("step3-h").setAttribute("tabindex", "-1");
     $("step3-h").focus();
   });
 
+  function updateSliderText() {
+    // Screen readers announce the slider's own value; amounts typed
+    // above RM 1,000 live in the number field (see the hint text).
+    $("budget-range").setAttribute("aria-valuetext",
+      formatRM(Math.round(+$("budget-range").value * 100)));
+  }
   $("budget-num").addEventListener("input", function () {
     var sen = parseMoneySen($("budget-num").value);
     if (sen !== null) $("budget-range").value = Math.min(1000, sen / 100);
+    updateSliderText();
     renderQueue();
   });
   $("budget-range").addEventListener("input", function () {
     $("budget-num").value = $("budget-range").value;
+    updateSliderText();
     renderQueue();
   });
   $("lang-en").addEventListener("click", function () {
