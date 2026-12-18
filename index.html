@@ -4,13 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sponsor-a-Stay — fund the wait, not just the wish</title>
-<meta name="description" id="meta-desc" content="Predicts which shelter pets wait longest, prices that wait in Malaysian ringgit (RM), and turns it into sponsor packages a donor can fund.">
+<meta name="description" id="meta-desc" content="A rough estimate of which shelter pets may wait longest, with that wait priced in Malaysian ringgit (RM) as sponsor packages a donor can fund.">
 <style>
 :root{
+  color-scheme:light;
   --bg:#fff8f0; --card:#ffffff; --ink:#2b2118; --muted:#5f4b38;
-  --accent:#b3401e; --accent-dark:#8c2f12; --soft:#ffe3c2;
-  --line:#e3cdb2; --panel:#2b2118; --panel-ink:#ffffff; --panel-accent:#ffc98a;
-  --error:#8c2f12; --radius:16px;
+  --accent:#b3401e; --accent-dark:#8c2f12; --accent-text:#8c2f12;
+  --soft:#ffe3c2; --line:#e3cdb2; --field:#ffffff; --details:#fffdf9;
+  --bar-track:#f3e4d3; --border-strong:#a98a6b; --on-accent:#ffffff;
+  --panel:#2b2118; --panel-ink:#ffffff; --panel-accent:#ffc98a;
+  --panel-hint:#e8d9c8; --error:#8c2f12; --radius:16px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#1d140e; --card:#2a1e15; --ink:#f7ead9; --muted:#d8c3a5;
+    --accent:#b3401e; --accent-dark:#8c2f12; --accent-text:#ffb287;
+    --soft:#4a2c17; --line:#5a4230; --field:#241910; --details:#241910;
+    --bar-track:#4a3423; --border-strong:#c9a87f;
+    --panel:#120c08; --panel-ink:#ffffff; --panel-accent:#ffc98a;
+    --panel-hint:#e8d9c8; --error:#ffb59d;
+  }
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -20,7 +34,7 @@ main{max-width:920px;margin:auto;padding:20px 16px 56px}
 .skip{position:absolute;left:-9999px;top:0;background:var(--panel);
   color:var(--panel-ink);padding:12px 16px;z-index:10}
 .skip:focus{left:8px;top:8px}
-:focus-visible{outline:3px solid var(--accent-dark);outline-offset:2px;
+:focus-visible{outline:3px solid var(--accent-text);outline-offset:2px;
   border-radius:6px}
 h1{font-size:2.2rem;line-height:1.15;margin:.25em 0}
 h2{font-size:1.35rem;margin:.1em 0 .5em}
@@ -33,17 +47,17 @@ h3{font-size:1.05rem;margin:1em 0 .4em}
   justify-content:space-between}
 .lang{display:flex;gap:8px;align-items:center}
 .lang button{min-height:44px;padding:8px 16px;border-radius:99px;
-  border:2px solid var(--accent-dark);background:var(--card);
-  color:var(--accent-dark);font-weight:700;cursor:pointer;font-size:1rem}
+  border:2px solid var(--accent-text);background:var(--card);
+  color:var(--accent-text);font-weight:700;cursor:pointer;font-size:1rem}
 .lang button[aria-pressed="true"]{background:var(--accent-dark);
-  color:#ffffff}
+  color:var(--on-accent)}
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
   list-style:none;padding:0;margin:18px 0}
 .steps li{background:var(--card);border:1px solid var(--line);
   border-radius:var(--radius);padding:12px 14px;font-weight:650}
 .steps .n{display:inline-flex;align-items:center;justify-content:center;
   width:28px;height:28px;border-radius:50%;background:var(--accent);
-  color:#ffffff;font-weight:800;margin-right:8px}
+  color:var(--on-accent);font-weight:800;margin-right:8px}
 .card{background:var(--card);border:1px solid var(--line);
   border-radius:var(--radius);padding:20px;margin:18px 0;
   box-shadow:0 6px 24px rgba(120,70,20,.07)}
@@ -53,29 +67,30 @@ label{display:block;font-weight:650;margin-bottom:4px}
 .hint{color:var(--muted);font-size:.9rem;margin:2px 0}
 .err{color:var(--error);font-weight:650;font-size:.92rem;margin:4px 0 0}
 input,select,textarea{width:100%;min-height:44px;padding:10px 12px;
-  border:1.5px solid #a98a6b;border-radius:10px;background:#ffffff;
+  border:1.5px solid var(--border-strong);border-radius:10px;
+  background:var(--field);
   color:var(--ink);font:inherit}
 input[aria-invalid="true"],select[aria-invalid="true"]{
   border-color:var(--error);border-width:2.5px}
 textarea{min-height:64px}
 details{margin:14px 0;border:1px solid var(--line);border-radius:12px;
-  padding:6px 14px;background:#fffdf9}
+  padding:6px 14px;background:var(--details)}
 summary{cursor:pointer;font-weight:700;min-height:44px;
   display:flex;align-items:center}
 button.primary,button.secondary{min-height:48px;padding:12px 22px;
   border-radius:99px;border:0;font-weight:750;cursor:pointer;
   font-size:1rem;margin:14px 10px 4px 0}
-button.primary{background:var(--accent);color:#ffffff}
+button.primary{background:var(--accent);color:var(--on-accent)}
 button.primary:hover{background:var(--accent-dark)}
 button.secondary{background:var(--panel);color:var(--panel-ink)}
 button:disabled{opacity:.45;cursor:not-allowed}
 button.small{min-height:44px;padding:8px 16px;border-radius:99px;
-  border:2px solid var(--accent-dark);background:#ffffff;
-  color:var(--accent-dark);font-weight:700;cursor:pointer;font-size:.95rem}
+  border:2px solid var(--accent-text);background:var(--field);
+  color:var(--accent-text);font-weight:700;cursor:pointer;font-size:.95rem}
 .risk-head{font-size:1.5rem;font-weight:800;margin:.2em 0}
 .band{display:inline-block;border:2px solid var(--ink);border-radius:99px;
   padding:2px 12px;font-weight:750;font-size:.95rem;vertical-align:middle}
-.bar{height:16px;background:#f3e4d3;border:1px solid var(--line);
+.bar{height:16px;background:var(--bar-track);border:1px solid var(--line);
   border-radius:99px;overflow:hidden;margin:10px 0 4px}
 .bar i{display:block;height:100%;
   background:repeating-linear-gradient(45deg,var(--accent) 0 10px,
@@ -96,7 +111,7 @@ legend{font-weight:750;padding:0 6px}
 .panel{background:var(--panel);color:var(--panel-ink);
   border-radius:var(--radius);padding:20px;margin:18px 0}
 .panel b{color:var(--panel-accent)}
-.panel .hint{color:#e8d9c8}
+.panel .hint{color:var(--panel-hint)}
 .panel input[type="number"]{max-width:220px}
 input[type="range"]{min-height:44px;padding:0;border:0;background:transparent}
 .queue{list-style:none;padding:0;margin:10px 0}
@@ -107,6 +122,10 @@ input[type="range"]{min-height:44px;padding:0;border:0;background:transparent}
 .sample-tag{font-size:.85rem;font-weight:700;border:1.5px solid currentColor;
   border-radius:99px;padding:1px 10px}
 small{color:var(--muted)}
+.warn{background:var(--soft);color:var(--ink);border-left:4px solid var(--accent);
+  border-radius:8px;padding:10px 14px;font-size:.95rem}
+.assump-tag{font-weight:600;font-size:.85rem;color:var(--muted)}
+#clear-queue{margin-top:6px}
 footer{margin-top:28px}
 @media (max-width:640px){
   .fields{grid-template-columns:1fr}
@@ -133,7 +152,7 @@ footer{margin-top:28px}
     </div>
   </div>
   <h1>Sponsor-a-Stay</h1>
-  <p class="lead" data-i18n="lead">Some pets wait months for a home, and every waiting day costs the shelter money. This tool estimates which pets will wait longest, prices that wait in Malaysian ringgit (RM), and turns it into a sponsor package a donor can fund.</p>
+  <p class="lead" data-i18n="lead">Some pets wait months for a home, and every waiting day costs the shelter money. This tool gives a rough estimate of which pets may wait longest, prices that wait in Malaysian ringgit (RM), and turns it into a sponsor package a donor can fund.</p>
   <ol class="steps">
     <li><span class="n" aria-hidden="true">1</span><span data-i18n="step1short">Enter the pet</span></li>
     <li><span class="n" aria-hidden="true">2</span><span data-i18n="step2short">See risk &amp; cost</span></li>
@@ -189,7 +208,7 @@ footer{margin-top:28px}
       </div>
       <div class="field">
         <label for="f-vaccinated" data-i18n="vaccinated">Vaccinated?</label>
-        <select id="f-vaccinated" name="vaccinated">
+        <select id="f-vaccinated" name="vaccinated" aria-describedby="h-notsure">
           <option value="yes" data-i18n="yes">Yes</option>
           <option value="no" data-i18n="no">No</option>
           <option value="not-sure" selected data-i18n="notsure">Not sure</option>
@@ -197,7 +216,7 @@ footer{margin-top:28px}
       </div>
       <div class="field">
         <label for="f-dewormed" data-i18n="dewormed">Dewormed?</label>
-        <select id="f-dewormed" name="dewormed">
+        <select id="f-dewormed" name="dewormed" aria-describedby="h-notsure">
           <option value="yes" data-i18n="yes">Yes</option>
           <option value="no" data-i18n="no">No</option>
           <option value="not-sure" selected data-i18n="notsure">Not sure</option>
@@ -205,13 +224,14 @@ footer{margin-top:28px}
       </div>
       <div class="field">
         <label for="f-sterilized" data-i18n="sterilized">Sterilised?</label>
-        <select id="f-sterilized" name="sterilized">
+        <select id="f-sterilized" name="sterilized" aria-describedby="h-notsure">
           <option value="yes" data-i18n="yes">Yes</option>
           <option value="no" selected data-i18n="no">No</option>
           <option value="not-sure" data-i18n="notsure">Not sure</option>
         </select>
       </div>
     </div>
+    <p class="hint" id="h-notsure" data-i18n="notsurehint">“Not sure” counts as not done yet, so the one-off cost (vaccination, deworming, sterilisation) is budgeted below. Choose “Yes” only if it is already done.</p>
 
     <details id="more-fields">
       <summary data-i18n="more">More details (optional)</summary>
@@ -284,6 +304,7 @@ footer{margin-top:28px}
   <input id="budget-range" type="range" min="0" max="1000" step="5" value="150" aria-describedby="budget-slider-hint">
   <p class="hint" id="budget-slider-hint" data-i18n="budgetsliderhint">The slider covers RM 0–1,000 for quick changes. Type a larger amount above (up to RM 100,000); the slider then stays at its maximum.</p>
   <div id="queue" aria-live="polite"></div>
+  <button type="button" class="small" id="clear-queue" data-i18n="clearqueue">Clear queue</button>
 </section>
 
 <details id="method">
@@ -400,7 +421,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
   };
 
   function expectedDays(risk, model) {
-    var f = (model && model.days_formula) || { base: 12, span: 88 };
+    var f = (model && model.days_formula) || { base: 12, span: 82 };
     return roundHalfUp(f.base + f.span * risk);
   }
 
@@ -446,20 +467,30 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     return pkgs;
   }
 
-  // Highest risk first, name breaks ties. Invariant, to the sen:
+  // Unique id per queue item: names are NOT identity (two pets can share
+  // a name, or both be unnamed), so allocation/render/remove key on id.
+  var idCounter = 0;
+  function makeId() {
+    idCounter += 1;
+    return "pet-" + Date.now().toString(36) + "-" + idCounter + "-" +
+      Math.floor(Math.random() * 1e9).toString(36);
+  }
+
+  // Highest risk first; name, then id, break ties. Invariant, to the sen:
   // sum(plan.sen) + unspentSen === budgetSen. No dust threshold: even a
   // RM 5 budget is allocated in full (partial funding is shown as such).
   function allocateBudget(queue, budgetSen) {
     var sorted = queue.slice().sort(function (a, b) {
       if (b.risk !== a.risk) return b.risk - a.risk;
-      return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+      if (a.name !== b.name) return a.name < b.name ? -1 : 1;
+      return String(a.id) < String(b.id) ? -1 : 1;
     });
     var left = Math.max(0, Math.floor(budgetSen)), plan = [];
     sorted.forEach(function (item) {
       if (left <= 0) return;
       var give = Math.min(left, item.need.totalSen);
       if (give > 0) {
-        plan.push({ name: item.name, risk: item.risk, sen: give,
+        plan.push({ id: item.id, name: item.name, risk: item.risk, sen: give,
           coversPct: roundHalfUp(1000 * give / item.need.totalSen) / 10,
           // Allocation pays daily care first, then one-offs, so days
           // covered can never exceed the expected stay.
@@ -525,28 +556,15 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     } };
   }
 
-  var api = { featurise: featurise, predictRisk: predictRisk,
-    riskInterval: riskInterval, contributions: contributions,
-    estimateNeed: estimateNeed, sponsorPackages: sponsorPackages,
-    allocateBudget: allocateBudget, parseMoneySen: parseMoneySen,
-    formatRM: formatRM, validatePet: validatePet,
-    expectedDays: expectedDays, roundHalfUp: roundHalfUp };
-  if (typeof module !== "undefined" && module.exports) module.exports = api;
-  root.SponsorApp = api;
-
-  // ------------------------------------------------------------ browser --
-  if (typeof document === "undefined") return;
-  var model = root.SPONSOR_MODEL;
-
   var STRINGS = {
     en: {
       skip: "Skip to step 1",
       title: "Sponsor-a-Stay — fund the wait, not just the wish",
-      metaDesc: "Predicts which shelter pets wait longest, prices that wait in Malaysian ringgit (RM), and turns it into sponsor packages a donor can fund.",
+      metaDesc: "A rough estimate of which shelter pets may wait longest, with that wait priced in Malaysian ringgit (RM) as sponsor packages a donor can fund.",
       langGroup: "Language",
       badgeReal: "🐾 Demo — sample pets, model trained on 14,993 real starter listings",
       badgeSynthetic: "🐾 Demo — sample pets, synthetic-data model",
-      lead: "Some pets wait months for a home, and every waiting day costs the shelter money. This tool estimates which pets will wait longest, prices that wait in Malaysian ringgit (RM), and turns it into a sponsor package a donor can fund.",
+      lead: "Some pets wait months for a home, and every waiting day costs the shelter money. This tool gives a rough estimate of which pets may wait longest, prices that wait in Malaysian ringgit (RM), and turns it into a sponsor package a donor can fund.",
       step1short: "Enter the pet", step2short: "See risk & cost",
       step3short: "Pick a package / budget",
       step1h: "Step 1 — Enter the pet",
@@ -616,7 +634,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
           amt + "</b>. In production this is paid through the shelter's " +
           "own donation channel; this demo takes no payment.";
       },
-      queueEmpty: "The queue is empty. Assess a pet above and add it, or reload the page to bring back the sample pets.",
+      queueEmpty: "The queue is empty. Assess a pet above and add it to start a campaign queue.",
       allocated: function (amt, pct, days) {
         return "gets <b>" + amt + "</b> — covers " + pct +
           "% of its need (about " + days + " days of care)";
@@ -637,6 +655,42 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       errMoney: "Please enter an amount like 50 or 50.50 (ringgit, max 2 decimal places).",
       errToolong: "Please keep the name under 60 characters.",
       errBudget: "Please enter a budget like 150 or 150.50 (RM 0 to RM 100,000).",
+      notsurehint: "\u201CNot sure\u201D counts as not done yet, so the one-off cost (vaccination, deworming, sterilisation) is budgeted below. Choose \u201CYes\u201D only if it is already done.",
+      riskWarn: function (auc, acc) {
+        return "Honest limit: this model is only modestly better than " +
+          "guessing (test AUC " + auc + " vs 0.50 for chance, about " +
+          acc + "% accuracy). Use the risk as a rough guide for " +
+          "prioritising, not a prediction for any individual pet.";
+      },
+      totalAssumption: "(planning assumption \u2014 replace with shelter prices)",
+      clearqueue: "Clear queue",
+      removeAria: function (name) { return "Remove " + name + " from the queue"; },
+      calibCaption: "Calibration (test quintiles)",
+      calibRange: "Predicted range", calibMean: "Mean predicted",
+      calibObserved: "Observed", calibWilson: "Wilson 95%",
+      segAgeLt: "Age <6m", segAgeMid: "Age 6\u201324m", segAgeGt: "Age >24m",
+      methodModel: function (f) {
+        return "Logistic regression (" + f.features + " features) + Platt " +
+          "calibration (a=" + f.a + ", b=" + f.b + "), fitted on a " +
+          "held-out calibration slice. Test set n=" + f.n + ": AUC <b>" +
+          f.auc + "</b>, log loss " + f.logLoss + ", Brier " + f.brier +
+          " vs prevalence baseline AUC " + f.baseAuc + ", log loss " +
+          f.baseLogLoss + ", Brier " + f.baseBrier + ". Leakage checks: " +
+          "no forbidden/ID columns as features, zero split overlap, " +
+          "scaler and calibration fitted on training partitions only." +
+          (f.groupedAuc
+            ? " Grouped-by-rescuer holdout (no rescuer on both sides): " +
+              "AUC " + f.groupedAuc + ", n=" + f.groupedN + "."
+            : "");
+      },
+      methodMoney: function (source) {
+        return "Money: integer sen everywhere; daily cost rounded " +
+          "half-up once; packages are daily \u00d7 days exactly; budget " +
+          "allocation is highest-risk-first and allocated + unspent " +
+          "always equals the budget to the sen. Inference is " +
+          "client-side arithmetic: marginal cost RM 0, no server, no " +
+          "paid API. Data source: " + source + ".";
+      },
       dataWarnReal: "Model trained on the real competition starter data (14,993 historical listings; sample pets above are illustrative). Historical listings are not live shelter data, and associations are not causal effects.",
       modelNoteReal: " (held-out test, real starter data).",
       modelNoteSynthetic: " (synthetic pipeline check only).",
@@ -645,11 +699,11 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     id: {
       skip: "Lompat ke langkah 1",
       title: "Sponsor-a-Stay — danai masa menunggu, bukan sekadar harapan",
-      metaDesc: "Memperkirakan hewan shelter mana yang paling lama menunggu, menghitung biayanya dalam ringgit Malaysia (RM), lalu mengubahnya jadi paket sponsor yang bisa didanai donatur.",
+      metaDesc: "Perkiraan kasar hewan shelter mana yang mungkin paling lama menunggu, dengan biaya menunggu dalam ringgit Malaysia (RM) yang diubah jadi paket sponsor untuk didanai donatur.",
       langGroup: "Bahasa",
       badgeReal: "🐾 Demo — hewan contoh, model dilatih dari 14.993 listing starter asli",
       badgeSynthetic: "🐾 Demo — hewan contoh, model data sintetis",
-      lead: "Ada hewan yang menunggu berbulan-bulan untuk dapat rumah, dan setiap hari menunggu itu menghabiskan biaya shelter. Alat ini memperkirakan hewan mana yang paling lama menunggu, menghitung biayanya dalam ringgit Malaysia (RM), lalu mengubahnya jadi paket sponsor yang bisa didanai donatur.",
+      lead: "Ada hewan yang menunggu berbulan-bulan untuk dapat rumah, dan setiap hari menunggu itu menghabiskan biaya shelter. Alat ini memberi perkiraan kasar hewan mana yang mungkin paling lama menunggu, menghitung biayanya dalam ringgit Malaysia (RM), lalu mengubahnya jadi paket sponsor yang bisa didanai donatur.",
       step1short: "Isi data hewan", step2short: "Lihat risiko & biaya",
       step3short: "Pilih paket / budget",
       step1h: "Langkah 1 — Isi data hewan",
@@ -722,7 +776,7 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
           amt + "</b>. Di versi produksi ini dibayar lewat kanal donasi " +
           "shelter sendiri; demo ini tidak menerima pembayaran.";
       },
-      queueEmpty: "Antrean kosong. Nilai hewan di atas lalu tambahkan, atau muat ulang halaman untuk mengembalikan hewan contoh.",
+      queueEmpty: "Antrean kosong. Nilai hewan di atas lalu tambahkan untuk memulai antrean kampanye.",
       allocated: function (amt, pct, days) {
         return "mendapat <b>" + amt + "</b> — menutup " + pct +
           "% kebutuhannya (sekitar " + days + " hari perawatan)";
@@ -743,12 +797,66 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       errMoney: "Masukkan jumlah seperti 50 atau 50.50 (ringgit, maks 2 angka desimal).",
       errToolong: "Nama maksimal 60 karakter.",
       errBudget: "Masukkan budget seperti 150 atau 150.50 (RM 0 sampai RM 100.000).",
+      notsurehint: "\u201CTidak tahu\u201D dihitung sebagai belum dilakukan, jadi biaya sekali bayarnya (vaksinasi, obat cacing, sterilisasi) ikut dianggarkan di bawah. Pilih \u201CYa\u201D hanya bila sudah dilakukan.",
+      riskWarn: function (auc, acc) {
+        return "Batas jujurnya: model ini hanya sedikit lebih baik dari " +
+          "tebakan (AUC uji " + auc + " vs 0,50 untuk acak, akurasi " +
+          "sekitar " + acc + "%). Pakai risikonya sebagai panduan kasar " +
+          "untuk memprioritaskan, bukan prediksi untuk hewan tertentu.";
+      },
+      totalAssumption: "(asumsi perencanaan \u2014 ganti dengan harga shelter)",
+      clearqueue: "Kosongkan antrean",
+      removeAria: function (name) { return "Hapus " + name + " dari antrean"; },
+      calibCaption: "Kalibrasi (kuintil data uji)",
+      calibRange: "Rentang prediksi", calibMean: "Rata-rata prediksi",
+      calibObserved: "Teramati", calibWilson: "Wilson 95%",
+      segAgeLt: "Umur <6 bln", segAgeMid: "Umur 6\u201324 bln",
+      segAgeGt: "Umur >24 bln",
+      methodModel: function (f) {
+        return "Regresi logistik (" + f.features + " fitur) + kalibrasi " +
+          "Platt (a=" + f.a + ", b=" + f.b + "), dipasang pada irisan " +
+          "kalibrasi terpisah. Data uji n=" + f.n + ": AUC <b>" + f.auc +
+          "</b>, log loss " + f.logLoss + ", Brier " + f.brier +
+          " vs baseline prevalensi AUC " + f.baseAuc + ", log loss " +
+          f.baseLogLoss + ", Brier " + f.baseBrier + ". Cek kebocoran " +
+          "data: tidak ada kolom terlarang/ID sebagai fitur, tidak ada " +
+          "tumpang tindih antar-irisan, scaler dan kalibrasi hanya " +
+          "dipasang pada bagian pelatihan." +
+          (f.groupedAuc
+            ? " Holdout berkelompok per rescuer (tidak ada rescuer di " +
+              "kedua sisi): AUC " + f.groupedAuc + ", n=" + f.groupedN + "."
+            : "");
+      },
+      methodMoney: function (source) {
+        return "Uang: selalu sen bulat; biaya harian dibulatkan " +
+          "half-up sekali; paket persis harian \u00d7 hari; alokasi " +
+          "budget mendahulukan risiko tertinggi dan teralokasi + sisa " +
+          "selalu sama dengan budget sampai sen. Inferensi adalah " +
+          "hitung-hitungan di browser: biaya marjinal RM 0, tanpa " +
+          "server, tanpa API berbayar. Sumber data: " + source + ".";
+      },
       dataWarnReal: "Model dilatih dari data starter asli lomba (14.993 listing historis; hewan contoh di atas hanya ilustrasi). Listing historis bukan data shelter live, dan asosiasi bukan efek sebab-akibat.",
       modelNoteReal: " (data uji terpisah, data starter asli).",
       modelNoteSynthetic: " (hanya cek pipeline data sintetis).",
       dataWarnSynthetic: "⚠️ Model versi ini dilatih dengan data sintetis berlabel jelas karena dataset asli tidak terpasang. Metrik di bawah membuktikan pipeline-nya jalan, bukan performa nyata.",
     },
   };
+
+
+  var api = { featurise: featurise, predictRisk: predictRisk,
+    riskInterval: riskInterval, contributions: contributions,
+    estimateNeed: estimateNeed, sponsorPackages: sponsorPackages,
+    allocateBudget: allocateBudget, makeId: makeId,
+    parseMoneySen: parseMoneySen,
+    formatRM: formatRM, validatePet: validatePet,
+    expectedDays: expectedDays, roundHalfUp: roundHalfUp,
+    STRINGS: STRINGS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  root.SponsorApp = api;
+
+  // ------------------------------------------------------------ browser --
+  if (typeof document === "undefined") return;
+  var model = root.SPONSOR_MODEL;
 
   var lang = (navigator.language || "en").toLowerCase().indexOf("id") === 0
     ? "id" : "en";
@@ -764,6 +872,78 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
   function pct0(x) { return String(Math.round(x * 100)); }
 
   var queue = [], current = null, chosenPkg = "days30";
+  var STORE_KEY = "sponsor-a-stay-v1";
+  function saveState() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        v: 1,
+        budget: $("budget-num").value,
+        queue: queue.map(function (a) {
+          return { id: a.id, sample: a.sample, pet: a.pet };
+        }),
+      }));
+    } catch (e) { /* storage unavailable (e.g. some file:// setups) */ }
+  }
+  function cleanPet(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    function num(v, lo, hi, dflt) {
+      v = +v;
+      return isFinite(v) ? Math.min(hi, Math.max(lo, v)) : dflt;
+    }
+    function oneOf(v, list, dflt) {
+      return list.indexOf(v) >= 0 ? v : dflt;
+    }
+    var name = String(raw.name || "").slice(0, 60);
+    return {
+      name: name, hasName: name.trim() !== "",
+      type: oneOf(raw.type, ["cat", "dog"], "cat"),
+      ageMonths: num(raw.ageMonths, 0, 240, 12),
+      gender: oneOf(raw.gender, ["male", "female", "mixed"], "female"),
+      maturitySize: Math.round(num(raw.maturitySize, 1, 4, 2)),
+      furLength: Math.round(num(raw.furLength, 1, 3, 1)),
+      vaccinated: oneOf(raw.vaccinated, ["yes", "no", "not-sure"], "not-sure"),
+      dewormed: oneOf(raw.dewormed, ["yes", "no", "not-sure"], "not-sure"),
+      sterilized: oneOf(raw.sterilized, ["yes", "no", "not-sure"], "no"),
+      health: Math.round(num(raw.health, 1, 3, 1)),
+      quantity: Math.round(num(raw.quantity, 1, 10, 1)),
+      fee: num(raw.fee, 0, 100000, 0),
+      videoAmt: Math.round(num(raw.videoAmt, 0, 5, 0)),
+      photoAmt: Math.round(num(raw.photoAmt, 0, 30, 0)),
+      descriptionLen: Math.round(num(raw.descriptionLen, 0, 100000, 0)),
+      colorCount: Math.round(num(raw.colorCount, 1, 3, 1)),
+    };
+  }
+  // Returns true if a saved state existed (even an empty queue, which
+  // the user chose by clearing it); false on first visit / bad data.
+  function restoreState() {
+    var raw;
+    try { raw = localStorage.getItem(STORE_KEY); } catch (e) { return false; }
+    if (!raw) return false;
+    var data;
+    try { data = JSON.parse(raw); } catch (e) { return false; }
+    if (!data || data.v !== 1 || !Array.isArray(data.queue)) return false;
+    var seen = {};
+    data.queue.slice(0, 100).forEach(function (item) {
+      if (!item || typeof item !== "object") return;
+      var pet = cleanPet(item.pet);
+      if (!pet) return;
+      var a = assess(pet, !!item.sample);
+      if (typeof item.id === "string" &&
+          /^[A-Za-z0-9-]{1,80}$/.test(item.id) && !seen[item.id]) {
+        a.id = item.id;
+      }
+      seen[a.id] = true;
+      queue.push(a);
+    });
+    if (typeof data.budget === "string" &&
+        parseMoneySen(data.budget) !== null &&
+        parseMoneySen(data.budget) <= 10000000) {
+      $("budget-num").value = data.budget;
+      $("budget-range").value =
+        Math.min(1000, parseMoneySen(data.budget) / 100);
+    }
+    return true;
+  }
   // The queue button only accepts the pet currently shown in step 2, and
   // only while the form still matches that assessment. Any form edit
   // after assessing disables it again until the user re-assesses, so a
@@ -783,9 +963,11 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     var need = estimateNeed(pet, risk, model, bin
       ? [Math.min(bin.wilson95[0], risk), Math.max(bin.wilson95[1], risk)]
       : null);
-    return { name: pet.name || t().unnamed, pet: pet, risk: risk,
+    return { id: makeId(), name: pet.name || "", pet: pet, risk: risk,
              bin: bin, need: need, sample: !!isSample };
   }
+
+  function displayName(a) { return a.name || t().unnamed; }
 
   function pkgLabel(pk) {
     if (pk.key === "full") return t().full(pk.days);
@@ -820,12 +1002,13 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
         return "<tr><td>" + s[i.key] + "</td><td>—</td>" +
           "<td class='num'>" + formatRM(i.sen) + "</td></tr>";
       }).join("") +
-      "<tr><th>" + s.total + "</th><th></th><th class='num'>" +
+      "<tr><th>" + s.total + " <span class='assump-tag'>" +
+      s.totalAssumption + "</span></th><th></th><th class='num'>" +
       formatRM(a.need.totalSen) + "</th></tr>";
 
     $("result").innerHTML =
       "<p class='risk-head' tabindex='-1' id='result-head'>" +
-      esc(s.riskOf(a.name)) + " <span class='band'>" + band + "</span></p>" +
+      esc(s.riskOf(displayName(a))) + " <span class='band'>" + band + "</span></p>" +
       "<div class='bar' role='meter' aria-valuemin='0' aria-valuemax='100' " +
       "aria-valuenow='" + Math.round(a.risk * 100) + "' aria-label='" +
       esc(band) + " " + pct1(a.risk) + "%'><i style='width:" +
@@ -835,6 +1018,8 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
                      pct0(a.bin.wilson95[1]), pct0(a.bin.observed_rate),
                      a.bin.n)
         : pct1(a.risk) + "%") + "</p>" +
+      "<p class='warn'>" + s.riskWarn(model.metrics.model_test_calibrated.auc,
+        Math.round(model.metrics.model_test_calibrated["accuracy_at_0.5"] * 100)) + "</p>" +
       (up.length ? "<h3>" + s.factorsUp + "</h3><ul>" +
         factorList(up, "↑") + "</ul>" : "") +
       (down.length ? "<h3>" + s.factorsDown + "</h3><ul>" +
@@ -879,11 +1064,12 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     var pk = sponsorPackages(current.need)
       .filter(function (p) { return p.key === chosenPkg; })[0];
     el.innerHTML = t().pkgChosen(esc(pkgLabel(pk)), formatRM(pk.sen),
-                                  esc(current.name));
+                                  esc(displayName(current)));
   }
 
   function renderQueue() {
     var s = t();
+    $("clear-queue").disabled = !queue.length;
     var budgetSen = parseMoneySen($("budget-num").value);
     var err = $("e-budget");
     if (budgetSen === null || budgetSen > 10000000) {
@@ -898,20 +1084,20 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       return;
     }
     var alloc = allocateBudget(queue, budgetSen);
-    var byName = {};
-    alloc.plan.forEach(function (p) { byName[p.name] = p; });
+    var byId = {};
+    alloc.plan.forEach(function (p) { byId[p.id] = p; });
     var ordered = queue.slice().sort(function (a, b) {
       return b.risk - a.risk;
     });
     $("queue").innerHTML = "<ul class='queue'>" + ordered.map(function (a) {
-      var got = byName[a.name];
-      var idx = queue.indexOf(a);
-      return "<li><div class='row'><span><b>" + esc(a.name) + "</b> " +
+      var got = byId[a.id];
+      return "<li><div class='row'><span><b>" + esc(displayName(a)) + "</b> " +
         (a.sample ? "<span class='sample-tag'>" + s.sample + "</span>" : "") +
         "<br>" + s.needLine(pct1(a.risk), formatRM(a.need.totalSen)) +
         (got ? "<br>" + s.allocated(formatRM(got.sen), got.coversPct,
                                      got.daysCovered) : "") +
-        "</span><button type='button' class='small' data-remove='" + idx +
+        "</span><button type='button' class='small' data-remove='" +
+        esc(a.id) + "' aria-label='" + esc(s.removeAria(displayName(a))) +
         "'>" + s.remove + "</button></div></li>";
     }).join("") + "</ul><p>" + s.budgetSummary(
       formatRM(alloc.allocatedSen), formatRM(alloc.unspentSen),
@@ -919,7 +1105,9 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     Array.prototype.forEach.call(
       document.querySelectorAll("[data-remove]"), function (btn) {
         btn.addEventListener("click", function () {
-          queue.splice(+btn.getAttribute("data-remove"), 1);
+          var id = btn.getAttribute("data-remove");
+          queue = queue.filter(function (a) { return a.id !== id; });
+          saveState();
           renderQueue();
         });
       });
@@ -941,37 +1129,31 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     }
     $("method-body").innerHTML =
       "<p>" + (model.is_synthetic ? s.dataWarnSynthetic : s.dataWarnReal) + "</p>" +
-      "<p>Logistic regression (" + model.features.length + " features) + Platt calibration " +
-      "(a=" + model.calibration.a + ", b=" + model.calibration.b +
-      "), fitted on a held-out calibration slice. Test set n=" +
-      m.model_test_calibrated.n + ": AUC <b>" +
-      m.model_test_calibrated.auc + "</b>, log loss " +
-      m.model_test_calibrated.log_loss + ", Brier " +
-      m.model_test_calibrated.brier + " vs prevalence baseline AUC " +
-      m.baseline_prevalence_test.auc + ", log loss " +
-      m.baseline_prevalence_test.log_loss + ", Brier " +
-      m.baseline_prevalence_test.brier + ". Leakage checks: no " +
-      "forbidden/ID columns as features, zero split overlap, scaler and " +
-      "calibration fitted on training partitions only." +
-      (m.grouped_rescuer_validation
-        ? " Grouped-by-rescuer holdout (no rescuer on both sides): AUC " +
-          m.grouped_rescuer_validation.model_grouped_test_calibrated.auc +
-          ", n=" + m.grouped_rescuer_validation.test_n + "."
-        : "") + "</p>" +
-      "<ul>" + segLine("cat", "Cat") + segLine("dog", "Dog") +
-      segLine("age_lt_6m", "Age &lt;6m") + segLine("age_6_24m", "Age 6–24m") +
-      segLine("age_gt_24m", "Age &gt;24m") + "</ul>" +
-      "<table><caption>Calibration (test quintiles)</caption><thead><tr>" +
-      "<th>Predicted range</th><th class='num'>n</th>" +
-      "<th class='num'>Mean predicted</th><th class='num'>Observed</th>" +
-      "<th class='num'>Wilson 95%</th></tr></thead><tbody>" + calRows +
+      "<p>" + s.methodModel({
+        features: model.features.length,
+        a: model.calibration.a, b: model.calibration.b,
+        n: m.model_test_calibrated.n, auc: m.model_test_calibrated.auc,
+        logLoss: m.model_test_calibrated.log_loss,
+        brier: m.model_test_calibrated.brier,
+        baseAuc: m.baseline_prevalence_test.auc,
+        baseLogLoss: m.baseline_prevalence_test.log_loss,
+        baseBrier: m.baseline_prevalence_test.brier,
+        groupedAuc: m.grouped_rescuer_validation
+          ? m.grouped_rescuer_validation.model_grouped_test_calibrated.auc
+          : null,
+        groupedN: m.grouped_rescuer_validation
+          ? m.grouped_rescuer_validation.test_n : null,
+      }) + "</p>" +
+      "<ul>" + segLine("cat", s.cat) + segLine("dog", s.dog) +
+      segLine("age_lt_6m", s.segAgeLt) + segLine("age_6_24m", s.segAgeMid) +
+      segLine("age_gt_24m", s.segAgeGt) + "</ul>" +
+      "<table><caption>" + s.calibCaption + "</caption><thead><tr>" +
+      "<th>" + s.calibRange + "</th><th class='num'>n</th>" +
+      "<th class='num'>" + s.calibMean + "</th><th class='num'>" +
+      s.calibObserved + "</th><th class='num'>" + s.calibWilson +
+      "</th></tr></thead><tbody>" + calRows +
       "</tbody></table>" +
-      "<p>Money: integer sen everywhere; daily cost rounded half-up once; " +
-      "packages are daily × days exactly; budget allocation is " +
-      "highest-risk-first and allocated + unspent always equals the " +
-      "budget to the sen. Inference is client-side arithmetic: marginal " +
-      "cost RM 0, no server, no paid API. Data source: " +
-      esc(model.data_source) + ".</p>";
+      "<p>" + s.methodMoney(esc(model.data_source)) + "</p>";
     $("model-note").textContent =
       "Sponsor-a-Stay v" + model.version + " · " + model.data_source +
       " · test AUC " + m.model_test_calibrated.auc +
@@ -1069,10 +1251,20 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
   });
   $("add-queue").addEventListener("click", function () {
     if (!current || !assessedFresh) return;
-    queue.push(current);
+    var copy = {};
+    Object.keys(current).forEach(function (k) { copy[k] = current[k]; });
+    copy.id = makeId();
+    queue.push(copy);
+    saveState();
     renderQueue();
     $("step3-h").setAttribute("tabindex", "-1");
     $("step3-h").focus();
+  });
+
+  $("clear-queue").addEventListener("click", function () {
+    queue = [];
+    saveState();
+    renderQueue();
   });
 
   function updateSliderText() {
@@ -1085,11 +1277,13 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
     var sen = parseMoneySen($("budget-num").value);
     if (sen !== null) $("budget-range").value = Math.min(1000, sen / 100);
     updateSliderText();
+    saveState();
     renderQueue();
   });
   $("budget-range").addEventListener("input", function () {
     $("budget-num").value = $("budget-range").value;
     updateSliderText();
+    saveState();
     renderQueue();
   });
   $("lang-en").addEventListener("click", function () {
@@ -1113,8 +1307,10 @@ window.SPONSOR_MODEL = {"version": "3.0", "features": ["type_is_dog", "age_month
       sterilized: "yes", health: 3, quantity: 1, fee: 0, videoAmt: 0,
       photoAmt: 1, descriptionLen: 60, colorCount: 1 },
   ];
-  samples.forEach(function (p) { queue.push(assess(p, true)); });
-  current = queue[0];
+  if (!restoreState()) {
+    samples.forEach(function (p) { queue.push(assess(p, true)); });
+  }
+  current = queue[0] || assess(samples[0], true);
   applyLanguage();
 })(typeof window !== "undefined" ? window : globalThis);
 /* END GENERATED INLINE: app.js */
