@@ -236,4 +236,50 @@ console.log("test_demo.js: all assertions passed");
   const v2 = app.migrateState({ ...app.defaultPlatformState(),
     donations: [{ id: "d1" }] });
   assert.strictEqual(v2.donations.length, 1);
+
+  // Per-shelter cost tables: editing one shelter never changes
+  // another, even when both use the same currency.
+  const customIdr = JSON.parse(JSON.stringify(
+    app.DEFAULT_COST_TABLES.IDR));
+  customIdr.vaccine = 999000;
+  const perShelter = {
+    "sh-harapan": { currency: "IDR", table: customIdr },
+    "sh-ceria": { currency: "IDR" },
+  };
+  const pets2 = app.computeSamplePets(model, perShelter);
+  const harapanPet = pets2.find(x => x.shelterId === "sh-harapan" &&
+    x.pet.vaccinated !== "yes");
+  const ceriaPet = pets2.find(x => x.shelterId === "sh-ceria" &&
+    x.pet.vaccinated !== "yes");
+  assert.strictEqual(harapanPet.currency, "IDR");
+  assert.strictEqual(harapanPet.need.categories.vaccine, 999000);
+  assert.strictEqual(ceriaPet.currency, "IDR");
+  assert.strictEqual(ceriaPet.need.categories.vaccine,
+                     app.DEFAULT_COST_TABLES.IDR.vaccine);
+  // Untouched shelter keeps its own default currency/table.
+  const harbourPet = pets2.find(x => x.shelterId === "sh-harbour");
+  assert.strictEqual(harbourPet.currency, "SGD");
+
+  // Legacy per-currency storage migrates to per-shelterId entries.
+  const legacy = app.migrateState({ ...app.defaultPlatformState(),
+    shelterCosts: { MYR: customIdr } });
+  assert.deepStrictEqual(Object.keys(legacy.shelterCosts),
+                         ["sh-harapan"]);
+  assert.strictEqual(legacy.shelterCosts["sh-harapan"].currency, "MYR");
+  assert.strictEqual(
+    legacy.shelterCosts["sh-harapan"].table.vaccine, 999000);
+  // New-format entries survive migration unchanged in shape.
+  const modern = app.migrateState({ ...app.defaultPlatformState(),
+    shelterCosts: perShelter });
+  assert.strictEqual(modern.shelterCosts["sh-harapan"].currency, "IDR");
+  assert.strictEqual(
+    modern.shelterCosts["sh-harapan"].table.vaccine, 999000);
+
+  // Honest labels: simulated verification + illustrative estimates.
+  assert.ok(app.STRINGS.en.verifiedTag.includes("Simulated verification"));
+  assert.ok(app.STRINGS.id.verifiedTag.includes("Verifikasi simulasi"));
+  assert.ok(app.STRINGS.en.illustrativeNote
+    .startsWith("Illustrative planning estimates"));
+  assert.ok(app.STRINGS.id.illustrativeNote
+    .startsWith("Estimasi perencanaan ilustratif"));
 }

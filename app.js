@@ -585,23 +585,35 @@
       "Mochi is a shy kitten with no listing photos yet. Listings without photos wait far longer in the data.",
       "Mochi anak kucing pemalu yang belum punya foto listing. Listing tanpa foto jauh lebih lama menunggu menurut data."),
   ];
+  // Each shelter owns its cost table, keyed by shelterId:
+  // shelterCosts[shelterId] = { currency, table }. Editing one
+  // shelter never changes another shelter, even in the same
+  // currency. Missing entry = that country's illustrative default.
+  function shelterCostEntry(shelter, shelterCosts) {
+    var entry = shelterCosts && shelterCosts[shelter.id];
+    var currency = (entry && CURRENCIES[entry.currency])
+      ? entry.currency : shelter.currency;
+    var table = (entry && entry.table) ||
+      DEFAULT_COST_TABLES[currency];
+    return { currency: currency, table: table,
+             isDefault: !(entry && entry.table) };
+  }
   // Enrich sample pets with model risk + costed target. Pure given a
-  // model; costTables may carry shelter-edited overrides per currency.
-  function computeSamplePets(model, costTables) {
-    var tables = costTables || DEFAULT_COST_TABLES;
+  // model; shelterCosts carries per-shelter edited tables by shelterId.
+  function computeSamplePets(model, shelterCosts) {
     return SAMPLE_PETS.map(function (sp) {
       var shelter = SAMPLE_SHELTERS.filter(function (s) {
         return s.id === sp.shelterId;
       })[0];
-      var table = tables[shelter.currency] ||
-        DEFAULT_COST_TABLES[shelter.currency];
+      var entry = shelterCostEntry(shelter, shelterCosts);
+      var table = entry.table;
       var risk = predictRisk(sp.pet, model);
       var need = estimateNeedTable(sp.pet, risk, table, model);
       var seedRaised = Math.round(need.totalMinor * sp.seedRaisedPct / 100);
       return { id: sp.id, shelterId: sp.shelterId, sample: true,
         name: sp.pet.name, pet: sp.pet, story: sp.story,
         color: sp.color, daysWaiting: sp.daysWaiting,
-        currency: shelter.currency, risk: risk, need: need,
+        currency: entry.currency, risk: risk, need: need,
         targetMinor: need.totalMinor, seedRaisedMinor: seedRaised,
         raisedMinor: seedRaised };
     });
@@ -696,6 +708,34 @@
              visits: {}, conversions: {}, shelterCosts: {},
              admin: { decisions: {}, hiddenPets: [] }, flags: [] };
   }
+  // Normalise stored cost tables to per-shelterId entries. Legacy
+  // storage keyed tables by currency code; those are copied to each
+  // sample shelter whose own currency matches, so no edit is lost
+  // and shelters stop sharing a table from then on.
+  function normalizeShelterCosts(raw) {
+    var out = {};
+    if (!raw || typeof raw !== "object") return out;
+    Object.keys(raw).forEach(function (key) {
+      var val = raw[key];
+      if (!val || typeof val !== "object") return;
+      if (CURRENCIES[key] && val.dailyFood) {
+        // Legacy per-currency table.
+        SAMPLE_SHELTERS.forEach(function (sh) {
+          if (sh.currency === key && !out[sh.id]) {
+            out[sh.id] = { currency: key,
+              table: JSON.parse(JSON.stringify(val)) };
+          }
+        });
+      } else if (val.table || CURRENCIES[val.currency]) {
+        out[key] = { currency: CURRENCIES[val.currency]
+                       ? val.currency : undefined,
+                     table: val.table || undefined };
+      } else if (val.dailyFood) {
+        out[key] = { table: val };
+      }
+    });
+    return out;
+  }
   function migrateState(data) {
     if (!data || typeof data !== "object") return null;
     if (data.v === 2) {
@@ -712,7 +752,7 @@
         s.conversions = data.conversions;
       }
       if (data.shelterCosts && typeof data.shelterCosts === "object") {
-        s.shelterCosts = data.shelterCosts;
+        s.shelterCosts = normalizeShelterCosts(data.shelterCosts);
       }
       if (data.admin && typeof data.admin === "object") s.admin = data.admin;
       if (Array.isArray(data.flags)) s.flags = data.flags.slice(-100);
@@ -924,8 +964,9 @@
       priorityExplain: "AI Rescue Priority = 80% model risk + 10% urgency (days already waiting, capped at 90) + 10% funding gap. In simulation on real data, risk-only ordering reached long-waiting pets slightly better, so risk stays the default; Priority is an opt-in fairness mode and its three components are always shown.",
       riskLabel: "Long-stay risk", waitingDays: function (d) { return "waiting " + d + " days"; },
       fundedOf: function (a, b, pct) { return a + " of " + b + " (" + pct + "%)"; },
-      sampleTag: "sample", verifiedTag: "verified shelter (sample)",
-      unverifiedTag: "verification pending (sample)",
+      sampleTag: "sample",
+      verifiedTag: "Simulated verification (sample shelter)",
+      unverifiedTag: "Simulated verification pending (sample shelter)",
       sponsorBtn: "Sponsor", profileBtn: "Profile", shareBtn: "Share",
       backExplore: "← Back to explore",
       storyTitle: "Their story", needTitle: "What the wait costs",
@@ -966,7 +1007,8 @@
       usageTitle: "Fund usage by category (simulated)",
       usageNote: "Simulated raised funds allocated across the same cost categories as the targets.",
       costTableTitle: "Shelter cost table",
-      costTableLead: "Prices in the shelter's own currency, set by the shelter — not a symbol swap. Editing recalculates every target for this shelter.",
+      costTableLead: "Prices in the shelter's own currency, set by this shelter only — not a symbol swap, and not shared with other shelters. Editing recalculates every target for this shelter.",
+      illustrativeNote: "Illustrative planning estimates — replace with the shelter's actual prices. Default tables for every country are planning assumptions, not measured shelter prices.",
       currencyLabel: "Currency",
       costDailyFoodCat: "Food per day (cat)", costDailyFoodDog: "Food per day (dog)",
       costDailyOtherCat: "Other care per day (cat)", costDailyOtherDog: "Other care per day (dog)",
@@ -1206,8 +1248,9 @@
       priorityExplain: "AI Rescue Priority = 80% risiko model + 10% urgensi (hari sudah menunggu, dibatasi 90) + 10% kesenjangan dana. Dalam simulasi pada data asli, urutan risiko-saja sedikit lebih baik menjangkau hewan yang lama menunggu, jadi risiko tetap default; Priority adalah mode keadilan pilihan, dan tiga komponennya selalu ditampilkan.",
       riskLabel: "Risiko lama menunggu", waitingDays: function (d) { return "menunggu " + d + " hari"; },
       fundedOf: function (a, b, pct) { return a + " dari " + b + " (" + pct + "%)"; },
-      sampleTag: "contoh", verifiedTag: "shelter terverifikasi (contoh)",
-      unverifiedTag: "verifikasi tertunda (contoh)",
+      sampleTag: "contoh",
+      verifiedTag: "Verifikasi simulasi (shelter contoh)",
+      unverifiedTag: "Verifikasi simulasi tertunda (shelter contoh)",
       sponsorBtn: "Sponsori", profileBtn: "Profil", shareBtn: "Bagikan",
       backExplore: "← Kembali ke jelajahi",
       storyTitle: "Cerita mereka", needTitle: "Biaya selama menunggu",
@@ -1248,7 +1291,8 @@
       usageTitle: "Penggunaan dana per kategori (simulasi)",
       usageNote: "Dana simulasi terkumpul dialokasikan ke kategori biaya yang sama dengan targetnya.",
       costTableTitle: "Tabel biaya shelter",
-      costTableLead: "Harga dalam mata uang shelter sendiri, diatur shelter — bukan sekadar ganti simbol. Mengedit akan menghitung ulang semua target shelter ini.",
+      costTableLead: "Harga dalam mata uang shelter sendiri, diatur shelter ini saja — bukan sekadar ganti simbol, dan tidak berbagi dengan shelter lain. Mengedit akan menghitung ulang semua target shelter ini.",
+      illustrativeNote: "Estimasi perencanaan ilustratif — ganti dengan harga aktual shelter. Tabel default semua negara adalah asumsi perencanaan, bukan harga shelter terukur.",
       currencyLabel: "Mata uang",
       costDailyFoodCat: "Makanan per hari (kucing)", costDailyFoodDog: "Makanan per hari (anjing)",
       costDailyOtherCat: "Perawatan lain per hari (kucing)", costDailyOtherDog: "Perawatan lain per hari (anjing)",
@@ -1305,6 +1349,8 @@
     allocateBudgetMode: allocateBudgetMode,
     SAMPLE_SHELTERS: SAMPLE_SHELTERS, SAMPLE_PETS: SAMPLE_PETS,
     computeSamplePets: computeSamplePets,
+    shelterCostEntry: shelterCostEntry,
+    normalizeShelterCosts: normalizeShelterCosts,
     sanitizeRef: sanitizeRef, buildShareLink: buildShareLink,
     parseShareParams: parseShareParams,
     createRateLimiter: createRateLimiter,
@@ -1803,16 +1849,8 @@
   var shareSource = "direct";
   var clickLimiter = createRateLimiter(30, 10000);
 
-  function costTables() {
-    var tables = {};
-    Object.keys(DEFAULT_COST_TABLES).forEach(function (cur) {
-      tables[cur] = (platformState.shelterCosts &&
-        platformState.shelterCosts[cur]) || DEFAULT_COST_TABLES[cur];
-    });
-    return tables;
-  }
   function platformPets() {
-    var pets = computeSamplePets(model, costTables());
+    var pets = computeSamplePets(model, platformState.shelterCosts);
     var donated = {};
     platformState.donations.forEach(function (d) {
       donated[d.petId] = (donated[d.petId] || 0) + d.amountMinor;
@@ -1877,7 +1915,9 @@
     return "<article class='pet-card'>" + petSvg(p) +
       "<h3>" + esc(p.name) + " <span class='sample-tag'>" +
       esc(t().sampleTag) + "</span></h3>" +
-      "<p class='hint'>" + esc(sh.name) + " · " + esc(sh.city) + "</p>" +
+      "<p class='hint'>" + esc(sh.name) + " · " + esc(sh.city) +
+      " · " + esc(sh.verified ? t().verifiedTag : t().unverifiedTag) +
+      "</p>" +
       "<p><b>" + esc(t().riskLabel) + ": " + pct1(p.risk) + "%</b> · " +
       esc(t().waitingDays(p.daysWaiting)) + "</p>" +
       progressBar(p) + priorityLine(p) +
@@ -2018,7 +2058,8 @@
       esc(sh.story[lang]) + "</p></section>" +
       "<section class='card'><h3>" + esc(t().needTitle) + " (" +
       p.need.days + " " + (lang === "id" ? "hari" : "days") +
-      ")</h3><table><tbody>" + categoryRows(p) +
+      ")</h3><p class='hint'>" + esc(t().illustrativeNote) +
+      "</p><table><tbody>" + categoryRows(p) +
       "<tr><th>" + esc(t().targetLabel) + "</th><th class='num'>" +
       formatMoney(p.targetMinor, p.currency, lang) +
       "</th></tr></tbody></table>" +
@@ -2183,8 +2224,10 @@
         usage[k] = (usage[k] || 0) + Math.round(share);
       });
     });
-    var table = costTables()[sh.currency];
-    var dec = CURRENCIES[sh.currency].decimals;
+    var entry = shelterCostEntry(sh, platformState.shelterCosts);
+    var cur = entry.currency;
+    var table = entry.table;
+    var dec = CURRENCIES[cur].decimals;
     function major(minor) { return dec ? minor / 100 : minor; }
     var fields = [
       ["dailyFoodCat", t().costDailyFoodCat, table.dailyFood.cat],
@@ -2212,7 +2255,7 @@
       esc(sh.verified ? t().verifiedTag : t().unverifiedTag) + "</p>" +
       "<p>" + esc(sh.story[lang]) + "</p>" +
       "<p>" + esc(t().shelterRaised) + ": <b>" +
-      formatMoney(raised, sh.currency, lang) + "</b></p>" +
+      formatMoney(raised, cur, lang) + "</b></p>" +
       "<h3>" + esc(t().usageTitle) + "</h3><table><tbody>" +
       Object.keys(usage).filter(function (k) { return usage[k] > 0; })
         .map(function (k) {
@@ -2221,19 +2264,20 @@
             sterilize: t().catSterilize, other: t().catOther };
           return "<tr><td>" + esc(labels[k]) +
             "</td><td class='num'>" +
-            formatMoney(usage[k], sh.currency, lang) + "</td></tr>";
+            formatMoney(usage[k], cur, lang) + "</td></tr>";
         }).join("") + "</tbody></table><p class='hint'>" +
       esc(t().usageNote) + "</p></section>" +
       "<section><h3>" + esc(t().shelterPets) + "</h3>" +
       "<div class='pet-grid'>" + pets.map(petCard).join("") +
       "</div></section>" +
       "<section class='card'><h3>" + esc(t().costTableTitle) + " (" +
-      sh.currency + ")</h3><p class='hint'>" + esc(t().costTableLead) +
+      cur + ")</h3><p class='hint'>" + esc(t().costTableLead) +
+      "</p><p class='warn'>" + esc(t().illustrativeNote) +
       "</p><div class='field'><label for='sh-currency'>" +
       esc(t().currencyLabel) + "</label><select id='sh-currency'>" +
-      Object.keys(CURRENCIES).map(function (cur) {
-        return "<option value='" + cur + "'" +
-          (cur === sh.currency ? " selected" : "") + ">" + cur +
+      Object.keys(CURRENCIES).map(function (code) {
+        return "<option value='" + code + "'" +
+          (code === entry.currency ? " selected" : "") + ">" + code +
           "</option>";
       }).join("") + "</select></div><div class='fields'>" +
       fields.map(function (f) {
@@ -2250,19 +2294,17 @@
       shelterPickId = this.value; renderShelter(el);
     });
     $("sh-currency").addEventListener("change", function () {
-      // Switching currency loads that country's default table (real
-      // local prices), never a converted symbol swap.
-      var cur = this.value;
-      if (!platformState.shelterCosts[cur]) {
-        platformState.shelterCosts[cur] =
-          JSON.parse(JSON.stringify(DEFAULT_COST_TABLES[cur]));
-      }
-      sh.currency = cur;
-      saveState(); renderShelter(el); renderPlatform();
+      // Switching currency loads that country's illustrative default
+      // table for THIS shelter only, never a converted symbol swap
+      // and never another shelter's table.
+      platformState.shelterCosts[sh.id] = { currency: this.value,
+        table: JSON.parse(JSON.stringify(
+          DEFAULT_COST_TABLES[this.value])) };
+      saveState(); renderShelter(el);
     });
     $("cost-save").addEventListener("click", function () {
       function val(key) {
-        var v = parseMoneyMinor($("cost-" + key).value, sh.currency);
+        var v = parseMoneyMinor($("cost-" + key).value, cur);
         return v === null || v < 0 ? null : v;
       }
       var vals = {};
@@ -2274,21 +2316,21 @@
       if (bad) {
         $("cost-msg").textContent = t().errAmount; return;
       }
-      platformState.shelterCosts[sh.currency] = {
+      platformState.shelterCosts[sh.id] = { currency: cur, table: {
         dailyFood: { cat: vals.dailyFoodCat, dog: vals.dailyFoodDog },
         dailyOther: { cat: vals.dailyOtherCat, dog: vals.dailyOtherDog },
         medicineDaily: { "1": 0, "2": vals.medMinor,
                          "3": vals.medSerious },
         vaccine: vals.vaccine, deworm: vals.deworm,
         sterilize: { cat: vals.sterilCat, dog: vals.sterilDog },
-      };
+      } };
       saveState();
       renderShelter(el);
       var msg = $("cost-msg");
       if (msg) msg.textContent = t().costsSaved;
     });
     $("cost-reset").addEventListener("click", function () {
-      delete platformState.shelterCosts[sh.currency];
+      delete platformState.shelterCosts[sh.id];
       saveState(); renderShelter(el);
     });
   }
@@ -2335,7 +2377,8 @@
       "<section class='card'><h3>" + esc(t().impactModelTitle) +
       "</h3><div id='impact-method'></div></section>" +
       "<section class='card'><h3>" + esc(t().impactCostTitle) +
-      "</h3><p>" + esc(t().impactCostBody) + "</p></section>" +
+      "</h3><p>" + esc(t().impactCostBody) + "</p><p class='hint'>" +
+      esc(t().illustrativeNote) + "</p></section>" +
       "<section class='card'><h3>" + esc(t().impactAbuseTitle) +
       "</h3><p>" + esc(t().impactAbuseBody) + "</p></section>" +
       "<section class='card'><h3>" + esc(t().impactLimitsTitle) +
