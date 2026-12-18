@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sponsor-a-Stay — fund the wait, not just the wish</title>
+<meta name="description" content="Predicts which shelter pets wait longest, prices that wait in ringgit, and turns it into sponsor packages a donor can fund.">
+<style>
+:root{
+  --bg:#fff8f0; --card:#ffffff; --ink:#2b2118; --muted:#5f4b38;
+  --accent:#b3401e; --accent-dark:#8c2f12; --soft:#ffe3c2;
+  --line:#e3cdb2; --panel:#2b2118; --panel-ink:#ffffff; --panel-accent:#ffc98a;
+  --error:#8c2f12; --radius:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  margin:0;background:var(--bg);color:var(--ink);line-height:1.55}
+main{max-width:920px;margin:auto;padding:20px 16px 56px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--panel);
+  color:var(--panel-ink);padding:12px 16px;z-index:10}
+.skip:focus{left:8px;top:8px}
+:focus-visible{outline:3px solid var(--accent-dark);outline-offset:2px;
+  border-radius:6px}
+h1{font-size:2.2rem;line-height:1.15;margin:.25em 0}
+h2{font-size:1.35rem;margin:.1em 0 .5em}
+h3{font-size:1.05rem;margin:1em 0 .4em}
+.lead{color:var(--muted);max-width:44em;font-size:1.05rem}
+.badge{display:inline-block;background:var(--soft);color:var(--ink);
+  border:1px solid var(--line);border-radius:99px;padding:6px 14px;
+  font-weight:650;font-size:.9rem}
+.topbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;
+  justify-content:space-between}
+.lang{display:flex;gap:8px;align-items:center}
+.lang button{min-height:44px;padding:8px 16px;border-radius:99px;
+  border:2px solid var(--accent-dark);background:var(--card);
+  color:var(--accent-dark);font-weight:700;cursor:pointer;font-size:1rem}
+.lang button[aria-pressed="true"]{background:var(--accent-dark);
+  color:#ffffff}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+  list-style:none;padding:0;margin:18px 0}
+.steps li{background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:12px 14px;font-weight:650}
+.steps .n{display:inline-flex;align-items:center;justify-content:center;
+  width:28px;height:28px;border-radius:50%;background:var(--accent);
+  color:#ffffff;font-weight:800;margin-right:8px}
+.card{background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:20px;margin:18px 0;
+  box-shadow:0 6px 24px rgba(120,70,20,.07)}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px}
+.field{margin:8px 0}
+label{display:block;font-weight:650;margin-bottom:4px}
+.hint{color:var(--muted);font-size:.9rem;margin:2px 0}
+.err{color:var(--error);font-weight:650;font-size:.92rem;margin:4px 0 0}
+input,select,textarea{width:100%;min-height:44px;padding:10px 12px;
+  border:1.5px solid #a98a6b;border-radius:10px;background:#ffffff;
+  color:var(--ink);font:inherit}
+input[aria-invalid="true"],select[aria-invalid="true"]{
+  border-color:var(--error);border-width:2.5px}
+textarea{min-height:64px}
+details{margin:14px 0;border:1px solid var(--line);border-radius:12px;
+  padding:6px 14px;background:#fffdf9}
+summary{cursor:pointer;font-weight:700;min-height:44px;
+  display:flex;align-items:center}
+button.primary,button.secondary{min-height:48px;padding:12px 22px;
+  border-radius:99px;border:0;font-weight:750;cursor:pointer;
+  font-size:1rem;margin:14px 10px 4px 0}
+button.primary{background:var(--accent);color:#ffffff}
+button.primary:hover{background:var(--accent-dark)}
+button.secondary{background:var(--panel);color:var(--panel-ink)}
+button.small{min-height:44px;padding:8px 16px;border-radius:99px;
+  border:2px solid var(--accent-dark);background:#ffffff;
+  color:var(--accent-dark);font-weight:700;cursor:pointer;font-size:.95rem}
+.risk-head{font-size:1.5rem;font-weight:800;margin:.2em 0}
+.band{display:inline-block;border:2px solid var(--ink);border-radius:99px;
+  padding:2px 12px;font-weight:750;font-size:.95rem;vertical-align:middle}
+.bar{height:16px;background:#f3e4d3;border:1px solid var(--line);
+  border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;
+  background:repeating-linear-gradient(45deg,var(--accent) 0 10px,
+  var(--accent-dark) 10px 20px)}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+caption{text-align:left;font-weight:700;padding:6px 0}
+th,td{text-align:left;padding:8px 8px;border-bottom:1px solid var(--line);
+  vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+fieldset{border:1px solid var(--line);border-radius:12px;margin:14px 0;
+  padding:10px 14px}
+legend{font-weight:750;padding:0 6px}
+.pkg{display:flex;gap:10px;align-items:center;min-height:48px;
+  padding:8px 10px;border-radius:10px;cursor:pointer}
+.pkg:hover{background:var(--bg)}
+.pkg input{width:24px;height:24px;min-height:24px;flex:none}
+.pkg .amt{margin-left:auto;font-weight:800;white-space:nowrap}
+.panel{background:var(--panel);color:var(--panel-ink);
+  border-radius:var(--radius);padding:20px;margin:18px 0}
+.panel b{color:var(--panel-accent)}
+.panel .hint{color:#e8d9c8}
+.panel input[type="number"]{max-width:220px}
+input[type="range"]{min-height:44px;padding:0;border:0;background:transparent}
+.queue{list-style:none;padding:0;margin:10px 0}
+.queue li{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.35);
+  border-radius:12px;padding:12px 14px;margin:10px 0}
+.queue .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+  justify-content:space-between}
+.sample-tag{font-size:.85rem;font-weight:700;border:1.5px solid currentColor;
+  border-radius:99px;padding:1px 10px}
+small{color:var(--muted)}
+footer{margin-top:28px}
+@media (max-width:640px){
+  .fields{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  h1{font-size:1.8rem}
+  .card,.panel{padding:16px}
+  td,th{padding:8px 4px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#step1" data-i18n="skip">Skip to step 1</a>
+<main>
+<header>
+  <div class="topbar">
+    <span class="badge">🐾 Demo — sample pets, model trained on 14,993 real starter listings</span>
+    <div class="lang" role="group" aria-label="Language / Bahasa">
+      <button type="button" id="lang-en" aria-pressed="true">English</button>
+      <button type="button" id="lang-id" aria-pressed="false">Bahasa Indonesia</button>
+    </div>
+  </div>
+  <h1>Sponsor-a-Stay</h1>
+  <p class="lead" data-i18n="lead">Some pets wait months for a home, and every waiting day costs the shelter money. This tool estimates which pets will wait longest, prices that wait in ringgit, and turns it into a sponsor package a donor can fund.</p>
+  <ol class="steps">
+    <li><span class="n" aria-hidden="true">1</span><span data-i18n="step1short">Enter the pet</span></li>
+    <li><span class="n" aria-hidden="true">2</span><span data-i18n="step2short">See risk &amp; cost</span></li>
+    <li><span class="n" aria-hidden="true">3</span><span data-i18n="step3short">Pick a package / budget</span></li>
+  </ol>
+</header>
+
+<section class="card" id="step1" aria-labelledby="step1-h">
+  <h2 id="step1-h" data-i18n="step1h">Step 1 — Enter the pet</h2>
+  <p class="hint" data-i18n="step1hint">Only the basics are needed. Everything is calculated in your browser; nothing is sent anywhere.</p>
+  <form id="pet-form" novalidate>
+    <div class="fields">
+      <div class="field">
+        <label for="f-name" data-i18n="name">Pet name</label>
+        <input id="f-name" name="name" type="text" maxlength="60" value="New pet" autocomplete="off" aria-describedby="h-name e-name">
+        <p class="hint" id="h-name" data-i18n="namehint">Leave blank if the listing has no name — the model uses that too.</p>
+        <p class="err" id="e-name" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-type" data-i18n="type">Type</label>
+        <select id="f-type" name="type">
+          <option value="dog" data-i18n="dog">Dog</option>
+          <option value="cat" data-i18n="cat">Cat</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-age" data-i18n="age">Age (months)</label>
+        <input id="f-age" name="age" type="number" inputmode="numeric" min="0" max="240" step="1" value="36" aria-describedby="h-age e-age">
+        <p class="hint" id="h-age" data-i18n="agehint">0 for a newborn. 12 months = 1 year.</p>
+        <p class="err" id="e-age" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-size" data-i18n="size">Size when fully grown</label>
+        <select id="f-size" name="size">
+          <option value="1" data-i18n="small">Small</option>
+          <option value="2" selected data-i18n="medium">Medium</option>
+          <option value="3" data-i18n="large">Large</option>
+          <option value="4" data-i18n="xlarge">Extra large</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-health" data-i18n="health">Health</label>
+        <select id="f-health" name="health">
+          <option value="1" data-i18n="healthy">Healthy</option>
+          <option value="2" data-i18n="minor">Minor injury / illness</option>
+          <option value="3" data-i18n="serious">Serious injury / illness</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-photo" data-i18n="photos">Photos in the listing</label>
+        <input id="f-photo" name="photo" type="number" inputmode="numeric" min="0" max="30" step="1" value="3" aria-describedby="e-photo">
+        <p class="err" id="e-photo" hidden></p>
+      </div>
+      <div class="field">
+        <label for="f-vaccinated" data-i18n="vaccinated">Vaccinated?</label>
+        <select id="f-vaccinated" name="vaccinated">
+          <option value="yes" data-i18n="yes">Yes</option>
+          <option value="no" data-i18n="no">No</option>
+          <option value="not-sure" selected data-i18n="notsure">Not sure</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-dewormed" data-i18n="dewormed">Dewormed?</label>
+        <select id="f-dewormed" name="dewormed">
+          <option value="yes" data-i18n="yes">Yes</option>
+          <option value="no" data-i18n="no">No</option>
+          <option value="not-sure" selected data-i18n="notsure">Not sure</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-sterilized" data-i18n="sterilized">Sterilised?</label>
+        <select id="f-sterilized" name="sterilized">
+          <option value="yes" data-i18n="yes">Yes</option>
+          <option value="no" selected data-i18n="no">No</option>
+          <option value="not-sure" data-i18n="notsure">Not sure</option>
+        </select>
+      </div>
+    </div>
+
+    <details id="more-fields">
+      <summary data-i18n="more">More details (optional)</summary>
+      <div class="fields">
+        <div class="field">
+          <label for="f-gender" data-i18n="gender">Gender</label>
+          <select id="f-gender" name="gender">
+            <option value="male" data-i18n="male">Male</option>
+            <option value="female" data-i18n="female">Female</option>
+            <option value="mixed" data-i18n="mixed">Mixed litter</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-fur" data-i18n="fur">Fur length</label>
+          <select id="f-fur" name="fur">
+            <option value="1" data-i18n="short">Short</option>
+            <option value="2" data-i18n="medium">Medium</option>
+            <option value="3" data-i18n="long">Long</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="f-quantity" data-i18n="quantity">Animals in this listing</label>
+          <input id="f-quantity" name="quantity" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" aria-describedby="e-quantity">
+          <p class="err" id="e-quantity" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-fee" data-i18n="fee">Adoption fee (RM)</label>
+          <input id="f-fee" name="fee" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="0" aria-describedby="e-fee">
+          <p class="err" id="e-fee" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-video" data-i18n="videos">Videos in the listing</label>
+          <input id="f-video" name="video" type="number" inputmode="numeric" min="0" max="5" step="1" value="0" aria-describedby="e-video">
+          <p class="err" id="e-video" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-colors" data-i18n="colors">Number of colours</label>
+          <input id="f-colors" name="colors" type="number" inputmode="numeric" min="1" max="3" step="1" value="2" aria-describedby="e-colors">
+          <p class="err" id="e-colors" hidden></p>
+        </div>
+        <div class="field">
+          <label for="f-desc" data-i18n="desc">Listing description</label>
+          <textarea id="f-desc" name="desc" rows="3" maxlength="2000">Friendly and gentle, litter trained, looking for a patient home.</textarea>
+          <p class="hint" data-i18n="deschint">Only its length is used by the model.</p>
+        </div>
+      </div>
+    </details>
+
+    <button type="submit" class="primary" data-i18n="assess">See risk &amp; cost →</button>
+  </form>
+</section>
+
+<section class="card" id="step2" aria-labelledby="step2-h">
+  <h2 id="step2-h" data-i18n="step2h">Step 2 — Risk, cost, and sponsor packages</h2>
+  <div id="result" aria-live="polite"></div>
+  <div id="packages"></div>
+  <button type="button" class="secondary" id="add-queue" data-i18n="addqueue">Add this pet to the campaign queue ↓</button>
+</section>
+
+<section class="panel" id="step3" aria-labelledby="step3-h">
+  <h2 id="step3-h" data-i18n="step3h">Step 3 — Split a monthly budget</h2>
+  <p class="hint" data-i18n="step3hint">The budget funds the highest-risk pets first. Every sen is accounted for: allocated + unspent = your budget.</p>
+  <div class="field">
+    <label for="budget-num" data-i18n="budget">Monthly budget (RM)</label>
+    <input id="budget-num" type="number" inputmode="decimal" min="0" max="100000" step="0.01" value="150" aria-describedby="e-budget">
+    <p class="err" id="e-budget" hidden></p>
+  </div>
+  <label for="budget-range" data-i18n="budgetslider">Or slide</label>
+  <input id="budget-range" type="range" min="0" max="1000" step="5" value="150">
+  <div id="queue" aria-live="polite"></div>
+</section>
+
+<details id="method">
+  <summary data-i18n="methodh">Detail &amp; method (for judges)</summary>
+  <div id="method-body"></div>
+</details>
+
+<footer>
+  <p><small id="model-note"></small></p>
+  <noscript><p>This demo needs JavaScript: the model runs entirely in your browser, with no server and no paid API.</p></noscript>
+</footer>
+</main>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

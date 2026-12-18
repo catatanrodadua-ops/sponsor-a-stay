@@ -1,0 +1,299 @@
+{
+  "version": "3.0",
+  "data_kind": "real",
+  "data_source": "Real competition starter data (train.csv, 14,993 listings)",
+  "eda": {
+    "rows": 14993,
+    "columns": 24,
+    "adoption_speed_counts": {
+      "0": 410,
+      "1": 3090,
+      "2": 4037,
+      "3": 3259,
+      "4": 4197
+    },
+    "target_prevalence_ge3": 0.4973,
+    "alternative_targets": {
+      "ge2_8plus_days": 0.7666,
+      "ge4_not_adopted_100d": 0.2799,
+      "choice": ">=3 (31+ days) is the funding-relevant wait: >=2 would label 77% of listings slow, >=4 ignores the 31-90 day band shelters must also fund."
+    },
+    "missing": {
+      "Name": 1265,
+      "Description": 13
+    },
+    "duplicate_pet_ids": 0,
+    "unique_rescuers": 5595,
+    "type_counts": {
+      "1": 8132,
+      "2": 6861
+    },
+    "age_months": {
+      "median": 3.0,
+      "p90": 28.0,
+      "max": 255,
+      "zeros": 179
+    },
+    "fee_rm": {
+      "zero_share": 0.8446,
+      "max": 3000
+    },
+    "photo_amt": {
+      "zero": 341,
+      "median": 3.0,
+      "max": 30
+    },
+    "health_counts": {
+      "1": 14478,
+      "2": 481,
+      "3": 34
+    },
+    "expected_days_derivation": {
+      "band_midpoints_days": {
+        "0": 0,
+        "1": 4,
+        "2": 19,
+        "3": 60.5,
+        "4": 120
+      },
+      "note": "Speed 4 is censored (not adopted after 100 days); 120 is a stated planning cap, not an observation.",
+      "mean_days_fast_lt3": 11.8,
+      "mean_days_slow_ge3": 94.0
+    }
+  },
+  "model_choice": "34-feature L2 logistic regression (l2=10). 5-fold CV on the real starter data: 17-feature base AUC 0.6430 / log loss 0.6626; enriched 34-feature AUC 0.6635 / log loss 0.6519. A histogram gradient-boosting comparison (depth 2-3) reached AUC 0.673-0.678 on one split but with worse log loss/Brier and no readable per-factor contributions, so the calibrated logistic model ships: precision here means honest probabilities a donor can interrogate.",
+  "grouped_rescuer_validation": {
+    "method": "grouped holdout by RescuerID (seed 123), Platt on a calibration slice of the grouped train side",
+    "held_out_rescuers": 1063,
+    "test_n": 2999,
+    "rescuer_overlap_train_test": 0,
+    "model_grouped_test_calibrated": {
+      "auc": 0.6688,
+      "log_loss": 0.647,
+      "brier": 0.2278,
+      "accuracy_at_0.5": 0.6269,
+      "prevalence": 0.4708,
+      "n": 2999,
+      "positives": 1412
+    },
+    "baseline_prevalence_grouped_test": {
+      "auc": 0.5,
+      "log_loss": 0.6936,
+      "brier": 0.2502,
+      "accuracy_at_0.5": 0.4708,
+      "prevalence": 0.4708,
+      "n": 2999,
+      "positives": 1412
+    }
+  },
+  "target": "P(AdoptionSpeed >= 3) = slow / long-stay listing",
+  "split": {
+    "fit_n": 10196,
+    "calibration_n": 1799,
+    "test_n": 2998,
+    "method": "stratified, seed 42; Platt calibration on the calibration slice only"
+  },
+  "leakage_checks": {
+    "forbidden_columns_used_as_features": [],
+    "split_overlap_fit_calib": 0,
+    "split_overlap_train_test": 0,
+    "exact_duplicate_feature_label_rows_test_in_train": 72,
+    "constant_features": [],
+    "scaler_and_calibration_fitted_on": "training partitions only (fit slice for scaler/weights, calibration slice for Platt)",
+    "exact_duplicate_note": "Identical coarse feature+label vectors occur naturally in listing data (72 test rows share a feature vector with train); PetIDs are unique and no exact duplicate raw rows exist, so this is not row leakage.",
+    "note": "Breed/State/RescuerID/PetID and raw Name/Description excluded by design; only has_name and description length are used. Grouped-by-rescuer holdout reported separately."
+  },
+  "model_test_calibrated": {
+    "auc": 0.6718,
+    "log_loss": 0.6472,
+    "brier": 0.2278,
+    "accuracy_at_0.5": 0.6167,
+    "prevalence": 0.4973,
+    "n": 2998,
+    "positives": 1491
+  },
+  "model_test_uncalibrated": {
+    "auc": 0.6718,
+    "log_loss": 0.6473,
+    "brier": 0.2279,
+    "accuracy_at_0.5": 0.6167,
+    "prevalence": 0.4973,
+    "n": 2998,
+    "positives": 1491
+  },
+  "baseline_prevalence_test": {
+    "auc": 0.5,
+    "log_loss": 0.6931,
+    "brier": 0.25,
+    "accuracy_at_0.5": 0.5027,
+    "prevalence": 0.4973,
+    "n": 2998,
+    "positives": 1491
+  },
+  "calibration_bins_test": [
+    {
+      "bin": 1,
+      "n": 600,
+      "positives": 179,
+      "p_min": 0.0,
+      "p_max": 0.3605,
+      "mean_predicted": 0.2871,
+      "observed_rate": 0.2983,
+      "wilson95": [
+        0.2631,
+        0.3361
+      ]
+    },
+    {
+      "bin": 2,
+      "n": 599,
+      "positives": 237,
+      "p_min": 0.3605,
+      "p_max": 0.4543,
+      "mean_predicted": 0.4073,
+      "observed_rate": 0.3957,
+      "wilson95": [
+        0.3573,
+        0.4354
+      ]
+    },
+    {
+      "bin": 3,
+      "n": 600,
+      "positives": 295,
+      "p_min": 0.4543,
+      "p_max": 0.5485,
+      "mean_predicted": 0.5026,
+      "observed_rate": 0.4917,
+      "wilson95": [
+        0.4518,
+        0.5316
+      ]
+    },
+    {
+      "bin": 4,
+      "n": 599,
+      "positives": 342,
+      "p_min": 0.5485,
+      "p_max": 0.6474,
+      "mean_predicted": 0.5959,
+      "observed_rate": 0.571,
+      "wilson95": [
+        0.531,
+        0.61
+      ]
+    },
+    {
+      "bin": 5,
+      "n": 600,
+      "positives": 438,
+      "p_min": 0.6474,
+      "p_max": 1.0,
+      "mean_predicted": 0.7151,
+      "observed_rate": 0.73,
+      "wilson95": [
+        0.6931,
+        0.764
+      ]
+    }
+  ],
+  "segment_metrics_test": {
+    "cat": {
+      "auc": 0.6753,
+      "log_loss": 0.6444,
+      "brier": 0.226,
+      "accuracy_at_0.5": 0.641,
+      "prevalence": 0.46,
+      "n": 1337,
+      "positives": 615
+    },
+    "dog": {
+      "auc": 0.6631,
+      "log_loss": 0.6493,
+      "brier": 0.2292,
+      "accuracy_at_0.5": 0.5972,
+      "prevalence": 0.5274,
+      "n": 1661,
+      "positives": 876
+    },
+    "age_lt_6m": {
+      "auc": 0.6312,
+      "log_loss": 0.6596,
+      "brier": 0.2335,
+      "accuracy_at_0.5": 0.6,
+      "prevalence": 0.432,
+      "n": 1905,
+      "positives": 823
+    },
+    "age_6_24m": {
+      "auc": 0.6749,
+      "log_loss": 0.6202,
+      "brier": 0.2151,
+      "accuracy_at_0.5": 0.6509,
+      "prevalence": 0.6286,
+      "n": 805,
+      "positives": 506
+    },
+    "age_gt_24m": {
+      "auc": 0.691,
+      "log_loss": 0.6405,
+      "brier": 0.2254,
+      "accuracy_at_0.5": 0.6319,
+      "prevalence": 0.5625,
+      "n": 288,
+      "positives": 162
+    },
+    "health_1_healthy": {
+      "auc": 0.6726,
+      "log_loss": 0.647,
+      "brier": 0.2277,
+      "accuracy_at_0.5": 0.6171,
+      "prevalence": 0.4948,
+      "n": 2896,
+      "positives": 1433
+    },
+    "health_2_3_unwell": {
+      "auc": 0.6618,
+      "log_loss": 0.651,
+      "brier": 0.2315,
+      "accuracy_at_0.5": 0.6078,
+      "prevalence": 0.5686,
+      "n": 102,
+      "positives": 58
+    }
+  },
+  "top_coefficients": [
+    {
+      "feature": "age_lt_3m",
+      "coef_standardised": -0.285
+    },
+    {
+      "feature": "type_is_dog",
+      "coef_standardised": 0.261
+    },
+    {
+      "feature": "quantity_log",
+      "coef_standardised": 0.191
+    },
+    {
+      "feature": "age_months_log",
+      "coef_standardised": 0.188
+    },
+    {
+      "feature": "fur_length",
+      "coef_standardised": -0.187
+    },
+    {
+      "feature": "sterilized_no",
+      "coef_standardised": -0.164
+    },
+    {
+      "feature": "dog_age_log",
+      "coef_standardised": -0.162
+    },
+    {
+      "feature": "photo_zero",
+      "coef_standardised": 0.158
+    }
+  ]
+}
