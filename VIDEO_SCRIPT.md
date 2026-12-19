@@ -1,107 +1,83 @@
-# Sponsor-a-Stay — demo video script (≤ 3 minutes)
+# Sponsor-a-Stay — final demo video script (≤ 3 minutes)
 
-Target runtime: **about 2 minutes 30 seconds** (370 narration words).
-Narration is in English for the judges; production notes are in Bahasa
-Indonesia. Every number below matches `metrics.json` / `WRITEUP.md`
-(real starter data, v3). Do not add claims beyond these.
+Final platform cut: `demo-video-final.mp4`, 1600×900, English TTS
+narration (one voice), burned-in English subtitles, real headless-
+Chromium captures of the running 10-view platform (not mockups).
+Replaces the initial cut https://youtu.be/bWPG2kh_qOo once uploaded.
+Every number matches `metrics.json` / `WRITEUP.md`.
 
 ## Narration + shot list
 
-### 0:00–0:25 — The problem
-**On screen:** Title card "Sponsor-a-Stay — fund the wait, not just the
-wish", then the demo home screen.
+### 0:00–0:15 — Problem + tagline
+**On screen:** `cover` capture of the live platform.
 
-> "Shelters don't only need adopters. They need to survive the wait.
-> In the starter data — 14,993 listings — 49.7 percent of pets were
-> still waiting after about a month, and 28 percent after 100 days.
-> Every waiting day costs food, care, and a kennel. A generic Donate
-> button doesn't tell a donor whose wait is longest, or what a small
-> amount actually buys."
+> "Shelters don't only need adopters. They need to survive the wait. In 14,993 real starter listings, 49.7% of pets were still waiting after about a month. Sponsor-a-Stay: fund the wait, not just the wish."
 
-### 0:25–0:45 — The idea
-**On screen:** Scroll the three steps slowly; highlight step numbers.
+### 0:15–0:29 — Homepage
+**On screen:** `01-home` capture of the live platform.
 
-> "Sponsor-a-Stay turns that wait into something a donor can fund.
-> Our brief was: detailed and precise, but still simple and easy to
-> access. Three steps. Enter the pet. See the risk and the cost.
-> Split a budget."
+> "This is the live platform: one offline file, in English and Bahasa Indonesia. A real model estimates whose wait will be longest, prices that wait honestly, and turns it into sponsor packages anyone can fund."
 
-### 0:45–1:35 — Live demo, steps 1–2
-**On screen:** Fill the form with one example pet (labelled as an
-example on screen). Submit. Zoom on the risk result, its honest range,
-the top factors, then the cost line items and sponsor packages.
+### 0:29–0:42 — Explore
+**On screen:** `02-explore` capture of the live platform.
 
-> "Step one: only the basics up front — type, age, size, health,
-> photos, vaccination, deworming, sterilisation. Optional details
-> fold away.
->
-> Step two: an ensemble model over 60 listing features estimates the
-> probability this pet is still waiting after roughly a month — with
-> its honest range and the factors pushing risk up and down. Risk maps
-> to expected days from the data itself, and a transparent,
-> shelter-editable cost table turns that into a ringgit figure.
-> Sponsor packages — seven or thirty days of care, vaccination,
-> sterilisation, or the full expected stay — are one tap each."
+> "Explore ranks sample pets by long-stay risk, computed live by the model from each pet's own attributes. Every shelter and pet here is labelled a sample, and the simulation banner never leaves the screen."
 
-### 1:35–2:00 — Live demo, step 3
-**On screen:** Enter a monthly budget (e.g. RM 150), show the allocation
-across the queue, then change it to RM 5 to show exact small-budget
-handling. Allocated + unspent must visibly equal the budget.
+### 0:42–0:55 — Pet profile
+**On screen:** `03-pet-profile` capture of the live platform.
 
-> "Step three: a monthly budget is allocated across a campaign queue,
-> highest risk first. All money is integer sen, so allocated plus
-> unspent always equals the budget exactly — even a five-ringgit
-> budget, allocated in full as partial funding."
+> "Milo is an adult mixed-breed dog, waiting 67 days. His profile shows the risk, the funding target, and exactly what the money covers: food, medicine, vaccination, deworming, sterilisation."
 
-### 2:00–2:30 — Validation and cost
-**On screen:** Notebook / metrics view: AUC, calibration, grouped
-holdout. Then the offline demo on a phone-width screen.
+### 0:55–1:06 — Cost labels
+**On screen:** `03b-pet-cost` capture of the live platform.
 
-> "Breed enters only as a coarse group a shelter can pick, and
-> rescuer identity and raw text are never used — it cannot memorise
-> who listed the pet. On held-out data it reached AUC 0.704 against
-> a 0.500 baseline, and 0.687 in grouped cross-validation where
-> every fold's rescuers were unseen. Pets predicted at about 74
-> percent risk really waited about 75 percent of the time.
->
-> The app is about 173 kilobytes, works offline in English and Bahasa
-> Indonesia, with no server and no paid API — effectively zero ringgit
-> to run, RM 25 per thousand monthly users worst case."
+> "Those costs are labelled illustrative planning estimates, from a table each shelter owns and edits in its own currency. Switching currency loads that country's assumption table. It never just swaps the symbol."
 
-### 2:30–2:45 — Close
-**On screen:** Back to the sponsor packages; end card with demo URL,
-notebook, and repository links:
-https://catatanrodadua-ops.github.io/sponsor-a-stay/
-https://github.com/catatanrodadua-ops/sponsor-a-stay
+### 1:06–1:16 — AI analysis form
+**On screen:** `04-analysis-form` capture of the live platform.
 
-> "We claim no fundraising lift until it's tested with a real shelter.
-> What Sponsor-a-Stay already provides is the trust and specificity
-> fundraising needs: a named pet, an honest risk, a costed wait, and a
-> package a donor can actually fund. Fund the wait, not just the wish."
+> "Shelters can also analyse any new pet. The original three-step tool is unchanged: enter the basics, with breed only as a coarse group a shelter can pick."
+
+### 1:16–1:29 — AI result
+**On screen:** `05-analysis-result` capture of the live platform.
+
+> "A logistic regression and LightGBM ensemble over 60 features estimates the chance of still waiting after a month, with an honest range and the factors pushing risk up or down. Treat the number as an estimate, not a promise."
+
+### 1:29–1:40 — Checkout simulation
+**On screen:** `06-checkout` capture of the live platform.
+
+> "Sponsor packages price seven or thirty days of care. Checkout here is a labelled simulation: no payment is taken, no card is asked for, and donations are recorded only on this device."
+
+### 1:40–1:50 — Share-to-Sponsor
+**On screen:** `07-campaign` capture of the live platform.
+
+> "Share to Sponsor gives each pet a campaign link for WhatsApp and social posts. Visits and conversions are tracked separately. Engagement is never counted as money raised."
+
+### 1:50–2:04 — Shelter dashboard
+**On screen:** `08-shelter` capture of the live platform.
+
+> "Each shelter dashboard edits only its own cost table, stored per shelter. Sample shelters say simulated verification, never pretending a real check happened. Anti-abuse limits flag and block rapid repeat donations."
+
+### 2:04–2:23 — Validation
+**On screen:** `09-impact` capture of the live platform.
+
+> "Validation is stated plainly. Grouped cross-validation, where every fold's rescuers were unseen, reached AUC 0.687. Held-out test AUC was 0.704, and pets predicted near 74% really waited about 75% of the time."
+
+### 2:23–2:36 — Operating cost
+**On screen:** `09b-impact-cost` capture of the live platform.
+
+> "Running cost is equally plain. This demo is RM 0 per 1,000 users on free static hosting, and zero is claimed only for the demo. Production is budgeted separately, with payment fees stated up front."
+
+### 2:36–2:53 — Close + URLs
+**On screen:** `endcard` capture of the live platform.
+
+> "We claim no fundraising lift until it is tested with a real shelter. What exists today is provable: a named pet, an honest risk, a costed wait, and a package a donor can fund. Try the live demo, read the notebook, inspect the code. Fund the wait, not just the wish."
 
 ## Production notes (Bahasa Indonesia)
 
-- Rekam layar demo langsung (bukan slide), kursor bergerak pelan;
-  zoom pada angka risiko, rentang ketidakpastian, dan total budget.
-- Hewan di demo adalah contoh dan sudah berlabel contoh — jangan
-  disebut hewan asli.
-- Tampilkan sekali tampilan lebar HP (±360 px) dan navigasi keyboard
-  sekilas untuk bukti aksesibilitas; jangan klaim sudah diuji screen
-  reader (belum — ada di checklist README).
-- Subtitle Inggris wajib (banyak juri menonton tanpa suara).
-- Jangan tampilkan data mentah lomba, username/password, atau tab lain.
-- Akhiri dengan URL demo (https://catatanrodadua-ops.github.io/sponsor-a-stay/),
-  notebook publik (menyusul setelah upload Kaggle), dan repo (https://github.com/catatanrodadua-ops/sponsor-a-stay).
-- Durasi final harus ≤ 3:00; kalau narasi terasa cepat, potong kalimat
-  di bagian 2:00–2:30 dulu, bukan bagian demo.
-
-
-## Catatan video final (setelah redesign platform)
-
-Video asuransi versi kalkulator 3-langkah sudah dibuat
-(`demo-video-insurance.mp4`). Video final harus menampilkan platform
-baru: homepage tagline "Fund the Wait, Not Just the Wish", explore +
-profil hewan (label simulasi terlihat), checkout simulasi, share
-WhatsApp, dashboard shelter/donatur, lalu analisis AI 3 langkah dan
-metrik jujur. Tetap ≤3 menit, sebut eksplisit bahwa donasi di demo
-adalah simulasi dan tidak ada uang nyata yang bergerak.
+- Visual: tangkapan interaksi nyata platform dari Chromium headless
+  (file://, profil segar), zoom/pan ringan + fade antar segmen.
+- Narasi TTS Inggris satu suara, subtitle Inggris burn-in.
+- Screenshot galeri final: `screenshots/final/` (8 PNG).
+- Upload YouTube menunggu akun James; jangan hapus link video awal
+  di WRITEUP.md sebelum video final ter-upload.

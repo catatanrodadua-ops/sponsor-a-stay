@@ -1,7 +1,5 @@
 # Sponsor-a-Stay: fund the wait, not just the wish
 
-*Draft Kaggle Writeup for PetFinder.my — AI Fur Good. Replace every
-[bracketed] item before submitting. Word limit: 1,500.*
 
 ## The problem
 
@@ -29,8 +27,14 @@ sample shelters and pets (SVG illustrations, never competition
 photos), donations simulated and recorded only on the visitor's
 device, labelled on every view; no real money moves. Sample-pet risk
 is computed live by the same model and targets come from shelter cost
-tables in MYR/IDR/SGD/USD that shelters edit in their own currency
-(local prices, not symbol swaps). Ranking defaults to risk-only —
+tables in MYR/IDR/SGD/USD stored **per shelter** — one shelter's
+edits never overwrite another's, even in the same currency — and
+switching currency loads that country's illustrative assumption
+table for that shelter only, never a symbol swap on old numbers.
+Sample shelters are labelled "simulated verification" and default
+tables "illustrative planning estimates", so nothing sample is
+dressed up as verified or as actual prices. This build is the
+locked baseline; model and features are unchanged since. Ranking defaults to risk-only —
 simulation on the real data showed it near-optimal for reaching pets
 that truly wait long (79–86% of funds vs ~50% random); an opt-in AI
 Rescue Priority mode (80% risk + 10% urgency + 10% funding gap, all
@@ -158,9 +162,6 @@ which is what the packages provide.
   length only.
 - Replace planning-assumption costs with a real shelter's own figures (published-price anchors are in place, a partner shelter check is not); the 120-day
   cap for speed-4 listings is a stated assumption, not an observation.
-- Photo content/sentiment/Pawpularity features remain unused; text
-  features beyond description length were tested and did not earn
-  their complexity in grouped-CV AUC or log loss.
 - A/B test package framing with a real shelter before claiming impact.
 
 ## Links
@@ -169,3 +170,4 @@ which is what the packages provide.
 - Public notebook: https://www.kaggle.com/code/catatanrodadua/sponsor-a-stay-long-stay-model-ai-fur-good
 - Code repository: https://github.com/catatanrodadua-ops/sponsor-a-stay
 - Demo video (≤ 3 min): https://youtu.be/bWPG2kh_qOo
+(initial cut; final cut replaces it once uploaded)

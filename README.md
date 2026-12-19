@@ -11,7 +11,14 @@ donor / admin dashboards, impact & transparency) around the original
 (3) pick a package / split a budget. **The platform layer is a
 transparent simulation** — sample shelters/pets (SVG illustrations, no
 competition photos), simulated donations recorded only on the visitor's
-device, labelled on every view; no real money moves. Production design:
+device, labelled on every view; no real money moves. Honesty rules in
+the locked baseline: cost tables are stored per `shelterId` (one
+shelter's edits never overwrite another's, even in the same currency;
+switching currency loads that country's illustrative assumption table
+for that shelter only, never a symbol swap), sample shelters are
+labelled "simulated verification", and default cost tables are
+labelled "illustrative planning estimates" until a shelter enters its
+actual prices. Production design:
 `ARCHITECTURE.md`. Built for the Kaggle hackathon
 *PetFinder.my — AI Fur Good* (entry/team-merger deadline 21 Feb 2027;
 final submission 28 Feb 2027 23:59 UTC = 1 Mar 2027 07:59 WITA;
@@ -215,9 +222,12 @@ Not tested automatically (needs a human / real devices before submit):
 
 ## Still missing before this can be submitted
 
-1. **Demo video ≤ 3 minutes** (YouTube) + screenshots (cover image done).
-2. Final writeup pass: fill remaining [bracketed] links (notebook, video),
-   stay ≤ 1,500 words.
+1. **Final demo video** (`demo-video-final.mp4`, platform cut) upload
+   to YouTube, replacing the initial cut
+   https://youtu.be/bWPG2kh_qOo in the writeup; screenshots in
+   `screenshots/final/` (cover image done).
+2. Create the Kaggle writeup from `WRITEUP.md` (≤ 1,500 words, all
+   links filled) and submit after final approval.
 3. Human accessibility pass (above) and, ideally, one real
    shelter/rescuer to sanity-check costs and package framing
    (initial published-price research done 2026-12-18, see

@@ -275,6 +275,30 @@ console.log("test_demo.js: all assertions passed");
   assert.strictEqual(
     modern.shelterCosts["sh-harapan"].table.vaccine, 999000);
 
+  // Currency switch loads that currency's illustrative default table
+  // for that shelter only -- never a symbol swap on the old numbers,
+  // never another shelter's table. (The dashboard change handler
+  // assigns exactly this entry; verified live in headless Chromium,
+  // see TEST_REPORT.md.)
+  const switched = {
+    "sh-harapan": { currency: "IDR",
+      table: JSON.parse(JSON.stringify(app.DEFAULT_COST_TABLES.IDR)) },
+  };
+  const pets3 = app.computeSamplePets(model, switched);
+  const switchedPet = pets3.find(x => x.shelterId === "sh-harapan" &&
+    x.pet.vaccinated !== "yes");
+  assert.strictEqual(switchedPet.currency, "IDR");
+  assert.strictEqual(switchedPet.need.categories.vaccine,
+                     app.DEFAULT_COST_TABLES.IDR.vaccine);
+  assert.notStrictEqual(switchedPet.need.categories.vaccine,
+                        app.DEFAULT_COST_TABLES.MYR.vaccine);
+  const ceriaAfter = pets3.find(x => x.shelterId === "sh-ceria" &&
+    x.pet.vaccinated !== "yes");
+  assert.strictEqual(ceriaAfter.need.categories.vaccine,
+                     app.DEFAULT_COST_TABLES.IDR.vaccine);
+  const harbourAfter = pets3.find(x => x.shelterId === "sh-harbour");
+  assert.strictEqual(harbourAfter.currency, "SGD");
+
   // Honest labels: simulated verification + illustrative estimates.
   assert.ok(app.STRINGS.en.verifiedTag.includes("Simulated verification"));
   assert.ok(app.STRINGS.id.verifiedTag.includes("Verifikasi simulasi"));

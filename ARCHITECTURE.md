@@ -138,6 +138,15 @@ which is what the operating budget above is for.
 
 Multi-currency rule: each shelter prices its cost table in its own
 currency from its own actual costs (the demo ships MYR/IDR/SGD/USD
-default tables as planning assumptions). Donor-facing conversions, if
-shown, are estimates with a dated rate; the official amount is always
-the shelter's currency.
+default tables as planning assumptions). Cost tables are stored per
+shelter (`shelterCosts[shelterId]` in the demo; a `shelter_cost_tables`
+row per shelter in production) — one shelter's edits never overwrite
+another's, even in the same currency. Switching a shelter's currency
+loads that country's illustrative assumption table for that shelter
+only; it never re-labels the old numbers with a new symbol, and the
+defaults stay labelled "illustrative planning estimates" until the
+shelter enters actual prices. Sample/demo shelters are labelled
+"simulated verification"; only the production verification flow above
+may set a real verified status. Donor-facing conversions, if shown,
+are estimates with a dated rate; the official amount is always the
+shelter's currency.

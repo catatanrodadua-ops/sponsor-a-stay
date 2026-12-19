@@ -59,7 +59,7 @@ for s in steps:
 
 # stats strip
 d.rounded_rectangle([x, 528, W - x, 586], radius=18, fill=INK)
-stats = "AUC 0.672 on real data   ·   14,993 listings   ·   RM0 inference   ·   Works offline"
+stats = "AUC 0.704 test · 0.687 grouped CV   ·   14,993 listings   ·   RM0 inference   ·   Works offline"
 f = font(BOLD, 24)
 tw = d.textlength(stats, font=f)
 d.text(((W - tw) / 2, 543), stats, font=f, fill=(255, 248, 240))
