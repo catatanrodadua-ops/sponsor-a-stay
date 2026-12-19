@@ -3,7 +3,7 @@
 Final platform cut: `demo-video-final.mp4`, 1600×900, English TTS
 narration (one voice), burned-in English subtitles, real headless-
 Chromium captures of the running 10-view platform (not mockups).
-Replaces the initial cut https://youtu.be/bWPG2kh_qOo once uploaded.
+Published: https://youtu.be/iTfckPIk1ow (initial cut https://youtu.be/bWPG2kh_qOo kept as backup).
 Every number matches `metrics.json` / `WRITEUP.md`.
 
 ## Narration + shot list

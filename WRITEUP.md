@@ -169,5 +169,4 @@ which is what the packages provide.
 - Live demo: https://catatanrodadua-ops.github.io/sponsor-a-stay/
 - Public notebook: https://www.kaggle.com/code/catatanrodadua/sponsor-a-stay-long-stay-model-ai-fur-good
 - Code repository: https://github.com/catatanrodadua-ops/sponsor-a-stay
-- Demo video (≤ 3 min): https://youtu.be/bWPG2kh_qOo
-(initial cut; final cut replaces it once uploaded)
+- Demo video (≤ 3 min): https://youtu.be/iTfckPIk1ow

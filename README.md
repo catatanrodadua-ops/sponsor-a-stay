@@ -222,10 +222,9 @@ Not tested automatically (needs a human / real devices before submit):
 
 ## Still missing before this can be submitted
 
-1. **Final demo video** (`demo-video-final.mp4`, platform cut) upload
-   to YouTube, replacing the initial cut
-   https://youtu.be/bWPG2kh_qOo in the writeup; screenshots in
-   `screenshots/final/` (cover image done).
+1. Final demo video published: https://youtu.be/iTfckPIk1ow
+   (initial cut https://youtu.be/bWPG2kh_qOo kept as backup);
+   screenshots in `screenshots/final/`, cover image done.
 2. Create the Kaggle writeup from `WRITEUP.md` (≤ 1,500 words, all
    links filled) and submit after final approval.
 3. Human accessibility pass (above) and, ideally, one real
